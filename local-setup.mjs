@@ -18,11 +18,12 @@ function setupPage(message = "", success = false) {
     '<li>Under <strong>API restrictions</strong>, select <strong>Restrict key → YouTube Data API v3</strong> and save. This app calls Google from its server.</li></ol>' +
     '<form method="post" action="/setup/youtube"><label for="key">YouTube API key</label><input id="key" type="password" name="key" required maxlength="300" autocomplete="off" spellcheck="false"><button class="save">Test and save key</button></form>' +
     '<p>The studio tests one search with Google and saves a working key in a private project file on this computer. Your published site uses a separate runtime secret.</p>';
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Connect YouTube · Subliminal Maker</title><link rel="stylesheet" href="/style.css"><style>main{max-width:670px;margin:7vh auto;padding:24px}h1{font-size:3rem}p,li{line-height:1.6;margin:14px 0}ol{padding-left:1.3em}form{border-top:1px solid var(--line);padding-top:18px}label,input{display:block}input{width:100%;margin:7px 0 13px;padding:10px}a{color:var(--wine)}[role=alert]{font-weight:650}</style></head><body><main><h1>' +
+  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connect YouTube · Subliminal Maker</title><link rel="stylesheet" href="/style.css"><style>main{max-width:670px;margin:7vh auto;padding:24px}h1{font-size:3rem}p,li{line-height:1.6;margin:14px 0}ol{padding-left:1.3em}form{border-top:1px solid var(--line);padding-top:18px}label,input{display:block}input{width:100%;margin:7px 0 13px;padding:10px}a{color:var(--wine)}[role=alert]{font-weight:650}</style></head><body><main><h1>' +
     (success ? "YouTube connected" : "Connect YouTube") + '</h1>' + (message ? '<p role="alert">' + message + '</p>' : '') + details + '</main></body></html>';
 }
 export async function handleSetup(req, res) {
-  const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer",
+  // Same-origin form navigation needs its Origin header for the POST check below.
+  const headers = { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin",
     "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" };
   function send(status, message, success) { res.writeHead(status, headers); res.end(setupPage(message, success)); }
   const host = req.headers.host || "";

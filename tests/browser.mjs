@@ -67,7 +67,21 @@ async function mediaReady(selector) {
   await page.waitForFunction(s=>{const el=document.querySelector(s);return el?.readyState>=2;},selector,{timeout:120000});
 }
 try {
-  await page.goto(process.env.STUDIO_URL || "http://127.0.0.1:4173");
+  const studioURL = new URL(process.env.STUDIO_URL || "http://127.0.0.1:4173");
+  if (["localhost", "127.0.0.1"].includes(studioURL.hostname)) {
+    await page.goto(new URL("/setup/youtube", studioURL).href);
+    // An all-space value passes the browser's required check, reaches local validation,
+    // and exercises the real form navigation without contacting Google or changing a key.
+    await page.getByLabel("YouTube API key").fill(" ");
+    const submission = page.waitForResponse(response =>
+      response.url() === page.url() && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Test and save key" }).click();
+    const response = await submission;
+    assert.equal(await response.request().headerValue("origin"), studioURL.origin);
+    assert.ok([400, 409].includes(response.status()), "Expected input validation or an existing environment key");
+    console.log("The private key form reaches server-side validation in Chrome.");
+  }
+  await page.goto(studioURL.href);
   await page.locator("#entries textarea").first().waitFor(); await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:resolve(qa,"desktop.png"),fullPage:true});
   for(const width of [360,390,690,768,1024,1366]){
