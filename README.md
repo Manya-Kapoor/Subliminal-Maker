@@ -10,11 +10,12 @@ The server binds to the loopback interface. Set the PORT environment variable to
 
 ## Making a mix
 
-1. Write affirmations, generate editable lines from a prompt, or add recordings. Entries play in their creation order. **Listen to voice** previews the original voices. The prompt generator uses local English phrase templates and the subject of the request.
+1. Choose **Write your own**, **Custom prompt**, or **Your own voice**. The studio keeps a separate draft for each, and mixes entries from the selected source. Both writing fields suggest completions while you type. Select one with the mouse or use the arrow keys and Enter.
+   In **Custom prompt**, **Generate** runs the SmolLM2 instruction model on your device. First use downloads about 140 MB of model data from Hugging Face and caches it in the browser. Your prompt stays on your device. **Preview list** opens the generated lines for editing or removal. **Listen to voice** plays the active source.
 2. Adjust speed, layer count, or volume. **Preview** uses that section's draft and the other sections' saved values. **Save** applies only its own section. Text, recorded sources, saved settings, and the audio duration stay in this browser's IndexedDB.
-3. Choose a background. **Same affirmations** uses the full sequence at normal speed. **YouTube audio** uses a local audio file for the mix. **Silent** leaves the voices on their own.
+3. Choose a background. **Same affirmations** uses the full sequence at normal speed. In **YouTube audio**, search by title or paste a video, Short, livestream or share link to listen in the official player. Search results include thumbnails. A local audio file supplies the soundtrack for mix previews and downloads. **Silent** leaves the voices on their own.
 4. Download WAV or MP3. The automatic duration accommodates the full sequence and the normal-speed background when selected. Enter seconds to set another duration. **Use auto** restores automatic timing.
-5. For video, choose a looping GIF, order up to ten pictures using their arrow controls, or upload a clip. Each slide lasts three seconds. A custom clip sets the video duration and automatically determines the overlapping layers from the voice sequence length. Audio-only downloads keep the original manual settings. Save the visual selection before exporting MP4 or WebM.
+5. For video, choose a looping GIF, order up to ten pictures using their arrow controls, or upload a clip. Search the Wikimedia Commons catalog by topic, load additional results, or upload a GIF of your own. Selecting an online GIF downloads the animated original into your project. Its creator, source and license appear in the picker and the exported video's comment metadata. Each slide lasts three seconds. A custom clip sets the video duration and automatically determines the overlapping layers from the voice sequence length. Audio-only downloads keep the original manual settings. Save the visual selection before exporting MP4 or WebM.
 
 The offline mixer changes speech tempo with overlapping, waveform-matched audio segments. Layer start offsets span the sequence, and gain is calculated across the whole cycle so previews match exports. The MP4 encoder uses H.264 and AAC, and the WebM encoder uses VP8 and Opus. An uploaded video's original soundtrack is replaced during encoding. Longer tracks and larger source files use more browser memory. Closing the render panel cancels the active render.
 
@@ -32,7 +33,7 @@ The published Site serves the same API routes from dist/server/index.js and the 
 
 ## Verification and development
 
-From the studio directory, install the development dependencies with npm ci. Run npm test for deterministic mixer and prompt-generation checks. With the local server running, run npm run test:browser for the full Chrome download and playback workflow. Set CHROME_PATH if Chrome or Edge is installed in a different location.
+From the studio directory, install the development dependencies with `npm ci`. Run `npm test` for the mixer, writing suggestions and YouTube integration checks. With the local server running, use `npm run test:browser` to verify downloads and playback. Use `npm run test:discovery` for on-device AI generation, editable drafts, live catalog search and animated GIF export. Its first run downloads about 140 MB of model data into a dedicated test browser profile. Set CHROME_PATH if Chrome or Edge is installed in a different location.
 
 The browser test reads each downloaded file back from disk, checks its audio signal and playback, compares GIF video frames, checks the colors of reordered slideshow frames, and compares the custom video's duration and soundtrack with the source. Test outputs and desktop/mobile screenshots are saved in the ignored .qa directory.
 

@@ -102,7 +102,10 @@ async function visualBytes(visual) {
   if (visual.mode === "pictures") return { mode: visual.mode, files: await Promise.all(visual.pictures.map(makeStill)) };
   if (visual.mode === "custom") return { mode: visual.mode, files: [await visual.custom.file.arrayBuffer()] };
   const gif = visual.gif;
-  if (gif.file) return { mode: "gif", files: [await gif.file.arrayBuffer()] };
+  if (gif.file) {
+    const attribution = gif.provider ? [gif.title,gif.artist,gif.sourceUrl,gif.license,gif.licenseUrl].filter(Boolean).join(" · ") : "";
+    return { mode: "gif", files: [await gif.file.arrayBuffer()], attribution };
+  }
   const response = await fetch(gif.src);
   if (!response.ok) throw new Error("The selected GIF could not load. Select another GIF or upload one.");
   return { mode: "gif", files: [await response.arrayBuffer()] };

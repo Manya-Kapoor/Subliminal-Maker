@@ -26,23 +26,38 @@
     <section class="sources" aria-labelledby="affirmations-heading">
       <div class="section-heading"><h2 id="affirmations-heading">Affirmations</h2><span class="entry-count" id="entry-count">1 entry</span></div>
       <div class="source-panel">
-        <div class="source-cell">
-          <h3><i data-icon="pen"></i>Write your own</h3>
+        <div class="source-picker" role="radiogroup" aria-label="Choose one affirmation source">
+          <label><input type="radio" name="source" value="manual" checked aria-controls="manual-pane"><i data-icon="pen"></i>Write your own</label>
+          <label><input type="radio" name="source" value="prompt" aria-controls="prompt-pane"><i data-icon="spark"></i>Custom prompt</label>
+          <label><input type="radio" name="source" value="voice" aria-controls="voice-pane"><i data-icon="mic"></i>Your own voice</label>
+        </div>
+        <div class="source-cell" id="manual-pane">
           <div id="entries"></div>
-          <button id="add-entry" class="soft wide"><i data-icon="plus"></i>Add more</button>
+          <button id="add-entry" class="soft"><i data-icon="plus"></i>Add more</button>
         </div>
-        <div class="source-cell">
-          <h3><i data-icon="spark"></i><label for="prompt">Custom prompt</label></h3>
-          <textarea id="prompt" rows="2" placeholder="Describe your intention…"></textarea>
-          <button id="generate" class="soft wide"><i data-icon="spark"></i>Generate</button>
+        <div class="source-cell" id="prompt-pane" hidden>
+          <label class="field-label" for="prompt">What would you like to focus on?</label>
+          <div class="suggest-wrap"><textarea id="prompt" rows="2" placeholder="Write five affirmations about speaking confidently…"></textarea></div>
+          <div class="prompt-actions">
+            <button id="generate" class="save"><i data-icon="spark"></i>Generate</button>
+            <button id="preview-lines" aria-haspopup="dialog" disabled><i data-icon="list"></i>Preview list</button>
+            <button id="cancel-generation" class="text-button" hidden>Cancel</button>
+          </div>
+          <p id="generation-status" class="note" role="status"></p>
+          <progress id="generation-progress" aria-label="AI generation progress" max="100" hidden></progress>
         </div>
-        <div class="source-cell voice-cell">
-          <h3><i data-icon="mic"></i>Your own voice</h3>
+        <div class="source-cell voice-cell" id="voice-pane" hidden>
           <button class="drop-zone" id="voice-upload"><i data-icon="mic"></i><strong>Upload audio</strong><small>Choose recordings or drop them here</small></button>
           <input type="file" id="voices" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" multiple hidden>
           <div id="recordings"></div>
         </div>
       </div>
+      <dialog id="lines-dialog" aria-labelledby="lines-heading">
+        <div class="dialog-title"><h2 id="lines-heading">Generated affirmations</h2><button id="close-lines" class="icon-button" aria-label="Close list"><i data-icon="close"></i></button></div>
+        <p class="note">Edit or remove a line to update your mix.</p>
+        <ol id="generated-lines"></ol>
+        <button id="done-lines" class="save">Done</button>
+      </dialog>
     </section>
     <section id="mix-settings" aria-label="Affirmation mix settings"></section>
 
@@ -55,7 +70,11 @@
       </div>
       <div id="youtube-panel" class="detail-panel" hidden>
         <div><form id="youtube-form" class="search-form"><label class="search-field"><i data-icon="search"></i><input id="youtube-query" aria-label="Search songs or videos on YouTube" placeholder="Search songs or videos…"></label><button>Search</button></form>
-          <p class="note" id="youtube-status" role="status"></p><div id="youtube-results"></div><div id="youtube-player"></div></div>
+          <p class="note" id="youtube-status" role="status"></p><div id="youtube-results"></div>
+          <form id="youtube-link-form" class="link-form"><label class="field-label" for="youtube-link">Or paste a YouTube link</label>
+            <div class="search-form"><input id="youtube-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button>Open link</button></div>
+            <p class="note" id="youtube-link-status" role="status"></p></form>
+          <div id="youtube-player"></div></div>
         <div><button id="music-upload" class="soft"><i data-icon="music"></i>Use audio file for mix</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Listen on YouTube. Choose a file you have permission to use for mix previews and downloads.</p><span id="music-name" class="file-name"></span></div>
       </div>
       <div class="group-actions" data-controls="background"></div>
@@ -70,8 +89,10 @@
       <div class="video-choices">
         <div class="video-card" data-mode="gif">
           <button class="mode-title" data-select="gif" aria-pressed="true"><span><i data-icon="gif"></i>GIF</span><b class="selection-dot"></b></button>
-          <label class="search-field"><i data-icon="search"></i><input type="search" id="gif-search" placeholder="Search GIFs…" aria-label="Search GIF library"></label>
+          <label class="search-field"><i data-icon="search"></i><input type="search" id="gif-search" placeholder="Search the GIF library…" aria-label="Search GIF library"></label>
           <div id="gif-library" class="gif-library"></div>
+          <p id="gif-status" class="note" role="status" hidden></p><button id="gif-more" class="text-button" hidden>More GIFs</button>
+          <div id="gif-credit" class="note" hidden></div>
           <button id="gif-upload" class="soft wide"><i data-icon="upload"></i>Upload GIF</button><input type="file" id="gif-file" accept="image/gif" hidden>
           <small>Loop the selected GIF.</small>
         </div>

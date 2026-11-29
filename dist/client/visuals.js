@@ -1,4 +1,5 @@
 import { icon } from "./icons.js";
+import { setupGifPicker } from "./gif-picker.js";
 
 export const scenes = [
   { id:"rain", title:"Rain on glass", tags:"rain city evening window" },
@@ -9,25 +10,14 @@ const $ = id => document.getElementById(id);
 
 export function setupVisuals(getVisual, update, notify) {
   let urls = [];
-  let uploadedGif = getVisual().gif.file ? getVisual().gif : null;
+  const picker = setupGifPicker(scenes,getVisual,scene => select({mode:"gif",gif:scene}));
   const objectURL = file => { const url = URL.createObjectURL(file); urls.push(url); return url; };
-  function select(partial) { update({ ...getVisual(), ...partial }); paint(); }
+  function select(partial) { picker.cancelSelection(); update({ ...getVisual(), ...partial }); paint(); }
   function paint() {
     const visual = getVisual();
     urls.forEach(url => URL.revokeObjectURL(url)); urls = [];
     document.querySelectorAll("[data-select]").forEach(button => button.setAttribute("aria-pressed", button.dataset.select === visual.mode));
-    const query = $("gif-search").value.trim().toLowerCase();
-    const library = $("gif-library"); library.replaceChildren();
-    for (const scene of [...scenes, ...(uploadedGif ? [uploadedGif] : [])]) {
-      if (!(scene.title + " " + (scene.tags || "")).toLowerCase().includes(query)) continue;
-      const button = document.createElement("button"); button.type = "button"; button.title = scene.title;
-      button.setAttribute("aria-label", scene.title);
-      button.setAttribute("aria-pressed", visual.mode === "gif" && scene.id === visual.gif.id);
-      const img = new Image(); img.alt = ""; img.src = scene.file ? objectURL(scene.file) : scene.thumb;
-      button.append(img); button.onclick = () => select({ mode:"gif", gif:scene });
-      library.append(button);
-    }
-    if (!library.children.length) { const note = document.createElement("small"); note.textContent = "No matching GIFs."; library.append(note); }
+    picker.paint();
     const well = $("picture-well"); well.replaceChildren();
     if (!visual.pictures.length) well.innerHTML = icon("stack");
     visual.pictures.forEach((file, i) => {
@@ -58,7 +48,6 @@ export function setupVisuals(getVisual, update, notify) {
     }
   }
   document.querySelectorAll("[data-select]").forEach(button => button.onclick = () => select({ mode:button.dataset.select }));
-  $("gif-search").oninput = paint;
   for (const [button, input] of [["gif-upload","gif-file"],["pictures-upload","pictures"],["video-upload","video-file"]]) $(button).onclick = () => $(input).click();
   $("gif-file").onchange = async event => {
     const file = event.target.files[0]; event.target.value = "";
@@ -68,8 +57,7 @@ export function setupVisuals(getVisual, update, notify) {
       if (!["GIF87a","GIF89a"].includes(header)) throw new Error("Choose a GIF image.");
       const test = new Image(); const url = URL.createObjectURL(file);
       try { test.src = url; await test.decode(); } finally { URL.revokeObjectURL(url); }
-      uploadedGif = { id:crypto.randomUUID(), title:file.name, file };
-      $("gif-search").value = ""; select({ mode:"gif", gif:uploadedGif });
+      picker.addUpload({ id:crypto.randomUUID(), title:file.name, file });
     } catch { notify("Could not read that GIF. Choose another image."); }
   };
   $("pictures").onchange = async event => {

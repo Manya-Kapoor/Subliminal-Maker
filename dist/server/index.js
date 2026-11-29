@@ -26,7 +26,11 @@ export async function youtubeSearch(query, key) {
       return json({ error: "Google rejected the search request. Check the key and allow YouTube Data API v3 for server-side requests." }, 502);
     }
     const items = (result.items || []).filter(item => item.id?.videoId && typeof item.snippet?.title === "string")
-      .map(item => ({ id: item.id.videoId, title: item.snippet.title }));
+      .map(item => ({
+        id: item.id.videoId, title: item.snippet.title,
+        thumbnail: item.snippet.thumbnails?.medium?.url || item.snippet.thumbnails?.default?.url ||
+          "https://i.ytimg.com/vi/" + item.id.videoId + "/default.jpg"
+      }));
     return json({ items });
   } catch { return json({ error: "The server could not reach YouTube. Try your search again." }, 502); }
 }

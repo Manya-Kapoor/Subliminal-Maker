@@ -21,10 +21,10 @@ test("the server searches the official API and returns embeddable video results"
     assert.equal(endpoint.searchParams.has("key"),false);
     assert.equal(options.headers["X-Goog-Api-Key"],key);
     assert.equal(options.redirect,"manual");
-    return Response.json({items:[{id:{videoId:"12345678901"},snippet:{title:"Soft rain"}}]});
+    return Response.json({items:[{id:{videoId:"12345678901"},snippet:{title:"Soft rain",thumbnails:{medium:{url:"https://i.ytimg.com/vi/12345678901/mqdefault.jpg"}}}}]});
   });
   const result = await worker.fetch(request("/api/youtube?q=rain+sounds"),{YOUTUBE_API_KEY:key});
-  assert.deepEqual(await result.json(),{items:[{id:"12345678901",title:"Soft rain"}]});
+  assert.deepEqual(await result.json(),{items:[{id:"12345678901",title:"Soft rain",thumbnail:"https://i.ytimg.com/vi/12345678901/mqdefault.jpg"}]});
 });
 test("the hosted endpoint handles missing keys, empty searches and provider quota", async t => {
   assert.equal((await worker.fetch(request("/api/youtube?q=test"),{})).status,503);

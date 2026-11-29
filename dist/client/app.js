@@ -1,12 +1,12 @@
 import { icon, fillIcons } from "./icons.js";
-import { generateLines } from "./generate.js";
+import { setupAffirmations } from "./affirmations.js";
+import { parseYouTubeLink, showYouTubePlayer } from "./youtube.js";
 import { restore, persist } from "./storage.js";
 import { decodeFile, prepareClips, renderMedia } from "./media.js";
 import { durationFor } from "./mix.js";
 import { scenes, setupVisuals } from "./visuals.js";
 
 const $ = id => document.getElementById(id);
-const newEntry = text => ({ id:crypto.randomUUID(), text });
 const sliders = [
   { key:"speed", label:"Speed of affirmations", min:.5, max:5, step:.1, suffix:"×" },
   { key:"layers", label:"Number of affirmations", min:1, max:100, step:1, suffix:"", note:"Repeat and mix your entries in overlapping layers." },
@@ -16,7 +16,6 @@ const defaults = { speed:1.5, layers:12, volume:25, background:{mode:"silent",fi
 const previous = await restore().catch(() => null);
 const saved = { ...defaults, ...previous?.settings };
 const draft = { ...saved };
-let entries = previous?.entries || [newEntry("I speak with confidence.")];
 let duration = previous?.duration || null;
 let timer, durationTimer, durationRevision = 0;
 let active, playerURL, toastTimer;
@@ -29,7 +28,7 @@ function notify(message) {
 }
 function storeProject() {
   clearTimeout(timer);
-  return persist({ entries, settings:saved, duration }).catch(() => notify("This project is available for this session. Browser storage could not save it."));
+  return persist({ ...sources.snapshot(), settings:saved, duration }).catch(() => notify("This project is available for this session. Browser storage could not save it."));
 }
 function scheduleStore() { clearTimeout(timer); timer = setTimeout(storeProject, 250); }
 function updateDuration() {
@@ -41,48 +40,13 @@ function updateDuration() {
   $("duration").placeholder = "Auto";
   durationTimer = setTimeout(async () => {
     try {
-      const clips = await prepareClips(entries);
+      const clips = await prepareClips(sources.activeEntries());
       if (revision !== durationRevision) return;
       const seconds = durationFor(clips, { speed:saved.speed, background:saved.background.mode });
       $("duration").placeholder = seconds ? String(Math.ceil(seconds * 10) / 10) : "Auto";
     } catch { /* The actionable error is shown when the user previews or renders. */ }
   }, 400);
 }
-function refreshSources() {
-  const count = entries.filter(e => e.file || e.text.trim()).length;
-  $("entry-count").textContent = count + (count === 1 ? " entry" : " entries");
-  updateDuration();
-}
-function changeEntries() { refreshSources(); scheduleStore(); }
-function removeEntry(id) { entries = entries.filter(e => e.id !== id); paintEntries(); changeEntries(); }
-function paintEntries(focusId) {
-  $("entries").replaceChildren(); $("recordings").replaceChildren();
-  let number = 0;
-  for (const entry of entries) {
-    const row = document.createElement("div");
-    const remove = document.createElement("button");
-    remove.className = "icon-button remove"; remove.innerHTML = icon("close");
-    remove.onclick = () => removeEntry(entry.id);
-    if (entry.file) {
-      row.className = "recording";
-      const play = document.createElement("button"); play.className = "icon-button"; play.innerHTML = icon("play");
-      play.setAttribute("aria-label","Listen to " + entry.file.name); play.onclick = () => run("solo","wav",true,[entry]);
-      const name = document.createElement("span"); name.className = "file-name"; name.textContent = entry.file.name;
-      remove.setAttribute("aria-label","Remove " + entry.file.name);
-      row.append(play,name,remove); $("recordings").append(row);
-    } else {
-      row.className = "entry"; number++;
-      const field = document.createElement("textarea"); field.rows = 2; field.value = entry.text;
-      field.placeholder = "Write an affirmation…"; field.setAttribute("aria-label","Affirmation " + number);
-      field.oninput = () => { entry.text = field.value; changeEntries(); };
-      remove.setAttribute("aria-label","Remove affirmation " + number);
-      row.append(field,remove); $("entries").append(row);
-      if (entry.id === focusId) field.focus();
-    }
-  }
-  refreshSources();
-}
-
 const controls = key => '<span class="state-note" data-state="' + key + '" aria-live="polite"></span>' +
   '<button class="save" data-save="' + key + '">Save</button><button class="preview" data-preview="' + key + '">' + icon("play") + 'Preview</button>';
 for (const config of sliders) {
@@ -138,7 +102,7 @@ function stop() {
   $("dock-content").replaceChildren(); $("dock").hidden = true;
   if (playerURL) { URL.revokeObjectURL(playerURL); playerURL = null; }
 }
-async function run(section, format, preview, selected = entries) {
+async function run(section, format, preview, selected = sources.activeEntries()) {
   stop();
   // Unload the embedded player whenever another source begins playing.
   if ($("youtube-player").firstChild) $("youtube-player").replaceChildren();
@@ -171,26 +135,12 @@ async function run(section, format, preview, selected = entries) {
 }
 $("dock-close").onclick = stop;
 $("listen").onclick = () => run("solo","wav",true);
-$("add-entry").onclick = () => { const entry = newEntry(""); entries.push(entry); paintEntries(entry.id); changeEntries(); };
-$("generate").onclick = () => {
-  const request = $("prompt").value.trim();
-  if (!request) { $("prompt").focus(); notify("Describe an intention to generate affirmations."); return; }
-  const lines = generateLines(request).map(newEntry);
-  entries.push(...lines); paintEntries(); changeEntries(); notify("Added " + lines.length + " editable affirmation" + (lines.length === 1 ? "." : "s."));
-};
-
-async function addRecordings(files) {
-  for (const file of files) {
-    try { await decodeFile(file); entries.push({ id:crypto.randomUUID(),file }); paintEntries(); changeEntries(); }
-    catch (error) { notify(error.message); }
-  }
-}
-$("voice-upload").onclick = () => $("voices").click();
-$("voices").onchange = event => { const files = [...event.target.files]; event.target.value = ""; addRecordings(files); };
-const drop = $("voice-upload");
-drop.ondragover = event => { event.preventDefault(); drop.classList.add("drag"); };
-drop.ondragleave = () => drop.classList.remove("drag");
-drop.ondrop = event => { event.preventDefault(); drop.classList.remove("drag"); addRecordings([...event.dataTransfer.files]); };
+const sources = setupAffirmations(previous, {
+  onChange:() => { updateDuration(); scheduleStore(); },
+  onSwitch:stop,
+  onListen:item => run("solo","wav",true,[item]),
+  notify
+});
 $("duration").value = duration || "";
 $("duration").oninput = () => {
   if ($("duration").value && (!$("duration").validity.valid || !Number.isFinite($("duration").valueAsNumber))) return;
@@ -217,13 +167,30 @@ fetch("api/config").then(response => response.json()).then(value => {
 document.querySelectorAll("input[name=background]").forEach(input => input.onchange = () => {
   draft.background = { ...draft.background,mode:input.value }; feedback.delete("background");
   if (input.value !== "youtube") $("youtube-player").replaceChildren();
+  else showYouTubePlayer($("youtube-player"),draft.background.video);
   paintControls();
 });
 $("music-upload").onclick = () => $("music").click();
 $("music").onchange = async event => {
   const file = event.target.files[0]; event.target.value = ""; if (!file) return;
-  try { await decodeFile(file); draft.background = { mode:"youtube",file }; feedback.delete("background"); paintControls(); }
+  try { await decodeFile(file); draft.background = { ...draft.background,mode:"youtube",file }; feedback.delete("background"); paintControls(); }
   catch (error) { notify(error.message); }
+};
+function chooseYouTubeVideo(video) {
+  stop();
+  draft.background = { ...draft.background, mode:"youtube", video };
+  feedback.delete("background"); paintControls();
+  showYouTubePlayer($("youtube-player"),video);
+}
+$("youtube-link-form").onsubmit = event => {
+  event.preventDefault();
+  const video = parseYouTubeLink($("youtube-link").value);
+  if (!video) {
+    $("youtube-link-status").textContent = "Paste a link to a YouTube video, Short, or livestream.";
+    $("youtube-link").focus(); return;
+  }
+  $("youtube-link-status").textContent = "";
+  chooseYouTubeVideo(video);
 };
 let searchRequest;
 $("youtube-form").onsubmit = async event => {
@@ -239,11 +206,11 @@ $("youtube-form").onsubmit = async event => {
       if (!/^[A-Za-z0-9_-]{11}$/.test(item.id)) return;
       const button = document.createElement("button");
       const title = new DOMParser().parseFromString(item.title,"text/html").documentElement.textContent;
-      button.textContent = title;
-      button.onclick = () => {
-        stop(); const player = document.createElement("iframe"); player.title = title; player.allow = "autoplay; encrypted-media; picture-in-picture"; player.allowFullscreen = true;
-        player.src = "https://www.youtube.com/embed/" + item.id; $("youtube-player").replaceChildren(player);
-      };
+      const thumbnail = new Image(); thumbnail.alt = ""; thumbnail.loading = "lazy";
+      thumbnail.src = item.thumbnail || "https://i.ytimg.com/vi/" + item.id + "/default.jpg";
+      const caption = document.createElement("span"); caption.textContent = title;
+      button.append(thumbnail,caption);
+      button.onclick = () => { $("youtube-link-status").textContent = ""; chooseYouTubeVideo({id:item.id,title}); };
       $("youtube-results").append(button);
     });
   } catch (error) { if (error.name !== "AbortError") $("youtube-status").textContent = error.message; }
@@ -257,5 +224,6 @@ for (let i = 0; i < 83; i++) {
   const bar = document.createElement("b"); bar.style.height = (3 + 79 * envelope * (.32 + .68 * Math.abs(Math.sin(i * 1.23 + .5)))) + "%";
   bar.style.opacity = String(.4 + .55 * Math.sin(Math.PI * x)); $("waveform").append(bar);
 }
-fillIcons(); paintEntries(); paintControls();
+fillIcons(); paintControls(); updateDuration();
+if (draft.background.mode === "youtube") showYouTubePlayer($("youtube-player"),draft.background.video);
 window.addEventListener("pagehide", () => { if (timer) storeProject(); });

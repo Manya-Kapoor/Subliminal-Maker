@@ -7,21 +7,30 @@ const themes = [
   [/money|wealth|financ|career|business/i, ["I make thoughtful choices about my future.", "I pay attention to opportunities around me.", "I can build a skill with consistent practice.", "I plan my next step with care.", "I recognize the value of my work."]],
   [/friend|love|relationship|connect/i, ["I bring care to my relationships.", "I listen with curiosity.", "I express my needs with honesty.", "I make time for meaningful connection.", "I welcome kindness into my day."]]
 ];
+const topics = ["speaking confidently","winding down before sleep","staying focused while studying","building self-confidence","finding creative inspiration","growing in my career","building friendships"];
+const starters = ["I am learning to trust myself.", "I am focused on one step at a time.", "I am calm and present.", "I can begin again today."];
 const numbers = ["zero","one","two","three","four","five","six","seven","eight","nine","ten","eleven","twelve"];
-export function generateLines(prompt) {
-  const countWord = prompt.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:(?:very|short|simple|positive|daily|gentle|brief)\s+)*(?:affirmations?|lines?|statements?|phrases?)/i)?.[1]?.toLowerCase();
-  const count = Math.max(1, Math.min(100, Number(countWord) || numbers.indexOf(countWord) > 0 && numbers.indexOf(countWord) || 5));
-  const subject = (prompt.split(/\b(?:about|for|on|focused on)\s+/i).at(-1) || prompt).trim().replace(/[.!?]+$/, "");
-  const lines = themes.find(([re]) => re.test(subject))?.[1] || [
-    "I take a small step toward my intention of " + subject + ".",
-    "I make room in my day for " + subject + ".",
-    "I approach " + subject + " with patience.",
-    "I notice my progress with " + subject + ".",
-    "I can practice " + subject + " in my own way."
-  ];
-  const starts = ["", "Today, ", "With practice, ", "Each morning, ", "At my own pace, ", "In this moment, "];
-  return Array.from({ length: count }, (_, i) => {
-    const prefix = starts[Math.floor(i / lines.length) % starts.length];
-    return prefix + lines[i % lines.length];
-  });
+export function requestedCount(prompt) {
+  const count = prompt.match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+(?:(?:very|short|simple|positive|daily|gentle|brief)\s+)*(?:affirmations?|lines?|statements?|phrases?)/i)?.[1].toLowerCase();
+  return count ? Math.max(1, Math.min(100, Number(count) || numbers.indexOf(count))) : 5;
+}
+
+export function suggestText(mode, input) {
+  const query = input.toLowerCase().trim();
+  const subject = query.split(/\b(?:about|for|focused on)\s+/).at(-1);
+  const ordered = themes.map(([pattern, lines], i) => ({ pattern, lines, topic:topics[i] }))
+    .sort((a,b) => Number(b.pattern.test(subject)) - Number(a.pattern.test(subject)));
+  const prompt = mode === "prompt";
+  const options = prompt ? ordered.map(({topic}) => "Write " + requestedCount(input) + " short affirmations about " + topic + ".") :
+    [...(ordered[0].pattern.test(subject) ? ordered[0].lines : starters), ...starters, ...ordered.flatMap(group => group.lines)];
+  if (prompt && subject && !ordered.some(group => group.pattern.test(subject)) && !/^(?:write|give|generate|create)\b/.test(subject)) {
+    options.unshift("Write " + requestedCount(input) + " short affirmations about " + subject.replace(/[.!?]+$/,"") + ".");
+  }
+  const words = query.match(/[a-z]{3,}/g) || [];
+  function rank(value) {
+    const text = value.toLowerCase();
+    return (query && text.startsWith(query) ? 100 : 0) + words.filter(word => text.includes(word)).length;
+  }
+  return [...new Set(options)].filter(value => value.toLowerCase() !== query)
+    .sort((a,b) => rank(b) - rank(a)).slice(0, 4);
 }

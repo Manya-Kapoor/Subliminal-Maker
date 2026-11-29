@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { RATE, mix, durationFor, toWav } from "../dist/client/mix.js";
-import { generateLines } from "../dist/client/generate.js";
+import { requestedCount, suggestText } from "../dist/client/generate.js";
+import { parseYouTubeLink } from "../dist/client/youtube.js";
 
 const tone = (hz, seconds, amp = .5) => Float32Array.from({ length: Math.round(RATE * seconds) }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / RATE));
 const clips = [tone(317,.4),tone(713,.55),tone(101,.3)];
@@ -47,8 +48,18 @@ test("music loops, custom video overrides duration and manual count", () => {
   const header = new DataView(toWav(a));
   assert.equal(header.getUint32(24,true),RATE); assert.equal(header.getUint32(40,true),a.length*2);
 });
-test("the prompt generator returns the requested number of editable topical lines", () => {
-  const lines = generateLines("Write five short affirmations about speaking confidently.");
-  assert.equal(lines.length,5); assert.match(lines[0],/speak/i);
-  assert.equal(generateLines("Write 3 affirmations about running a marathon").length,3);
+test("prompts carry their requested count and each writer offers relevant suggestions", () => {
+  assert.equal(requestedCount("Write five short affirmations about speaking confidently."),5);
+  assert.equal(requestedCount("Write 3 affirmations about running a marathon"),3);
+  assert.match(suggestText("manual","I spe")[0],/^I speak/);
+  assert.match(suggestText("prompt","studying")[0],/studying/);
+  assert.match(suggestText("prompt","juggling")[0],/juggling/);
+});
+test("YouTube links open the intended video and preserve shared timestamps", () => {
+  const id="dQw4w9WgXcQ";
+  for (const url of ["https://www.youtube.com/watch?v="+id,"https://music.youtube.com/watch?v="+id,"youtube.com/shorts/"+id,"youtube.com/live/"+id]) {
+    assert.deepEqual(parseYouTubeLink(url),{id,start:0});
+  }
+  assert.deepEqual(parseYouTubeLink("https://youtu.be/"+id+"?t=1m7s"),{id,start:67});
+  for (const url of ["youtube.com/playlist?list=abc","https://example.com/watch?v="+id,"youtube.com/watch?v=invalid",""]) assert.equal(parseYouTubeLink(url),null);
 });

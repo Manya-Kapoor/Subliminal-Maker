@@ -1,0 +1,18 @@
+Subliminal Maker on-device affirmation writer
+
+Transformers.js 3.7.2 is distributed under the Apache License, Version 2.0.
+The bundled JavaScript is the published browser build from
+https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/transformers.min.js
+See Apache-2.0.txt.
+
+ONNX Runtime Web is distributed under the MIT License. The JavaScript module
+and WebAssembly binary come from the corresponding Transformers.js distribution:
+https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/ort-wasm-simd-threaded.jsep.mjs
+https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/ort-wasm-simd-threaded.jsep.wasm
+The first file is served as ort-runtime.js, and the second as gzip-compressed
+ort-gzip.bin. See onnxruntime-LICENSE.txt and onnxruntime-ThirdPartyNotices.txt.
+
+The optional model download is HuggingFaceTB/SmolLM2-135M-Instruct, licensed
+under Apache-2.0. ONNX model and tokenizer files are loaded from
+https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/tree/b8a5c0f183b78c55955a5364f610c36668b5e681
+Model card: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct

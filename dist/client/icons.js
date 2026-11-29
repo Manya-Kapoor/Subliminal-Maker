@@ -1,4 +1,5 @@
 const paths = {
+  list: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r=".6"/><circle cx="3.5" cy="12" r=".6"/><circle cx="3.5" cy="18" r=".6"/>',
   play: '<path d="m8 5 11 7-11 7z"/>',
   pen: '<path d="m14 5 5 5M4 20l1-6L16 3a2 2 0 0 1 3 0l2 2a2 2 0 0 1 0 3L10 19z"/>',
   spark: '<path d="m10 3 1.9 5.6L17 11l-5.1 2.4L10 19l-2-5.6L3 11l5-2.4zM19 2l.8 2.2L22 5l-2.2.8L19 8l-.8-2.2L16 5l2.2-.8z"/>',
