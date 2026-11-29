@@ -2,7 +2,7 @@ import { mkdir, readFile, copyFile, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 
 // Keep the buildless site self-contained, including the encoder and English voice.
-const assets = "dist/assets/";
+const assets = "dist/client/assets/";
 const vendor = assets + "vendor/";
 await mkdir(vendor, { recursive: true });
 const copies = {

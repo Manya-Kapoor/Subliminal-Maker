@@ -6,7 +6,7 @@
     "start": "node server.mjs",
     "dev": "node server.mjs",
     "prepare:assets": "node scripts/prepare-assets.mjs",
-    "test": "node --test tests/mix.test.mjs",
+    "test": "node --test tests/mix.test.mjs tests/youtube.test.mjs",
     "test:browser": "node tests/browser.mjs"
   },
   "devDependencies": {

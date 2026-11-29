@@ -202,9 +202,18 @@ $("duration").onchange = () => {
 $("reset-duration").onclick = () => { duration = null; $("duration").value = ""; updateDuration(); scheduleStore(); };
 
 let youtubeAvailable = false;
+const localSetup = ["localhost","127.0.0.1"].includes(location.hostname);
+function showUnavailable() {
+  $("youtube-status").textContent = unavailable;
+  if (localSetup) {
+    const link = document.createElement("a"); link.href = "/setup/youtube"; link.textContent = "Connect YouTube";
+    $("youtube-status").append(" ",link);
+  }
+}
 fetch("api/config").then(response => response.json()).then(value => {
-  youtubeAvailable = Boolean(value.youtube); $("youtube-status").textContent = youtubeAvailable ? "" : unavailable;
-}).catch(() => $("youtube-status").textContent = unavailable);
+  youtubeAvailable = Boolean(value.youtube);
+  if (youtubeAvailable) $("youtube-status").textContent = ""; else showUnavailable();
+}).catch(showUnavailable);
 document.querySelectorAll("input[name=background]").forEach(input => input.onchange = () => {
   draft.background = { ...draft.background,mode:input.value }; feedback.delete("background");
   if (input.value !== "youtube") $("youtube-player").replaceChildren();
@@ -219,7 +228,7 @@ $("music").onchange = async event => {
 let searchRequest;
 $("youtube-form").onsubmit = async event => {
   event.preventDefault(); searchRequest?.abort(); searchRequest = new AbortController();
-  if (!youtubeAvailable) { $("youtube-status").textContent = unavailable; return; }
+  if (!youtubeAvailable) { showUnavailable(); return; }
   const query = $("youtube-query").value.trim(); if (!query) { $("youtube-query").focus(); return; }
   $("youtube-status").textContent = "Searching YouTube…"; $("youtube-results").replaceChildren();
   try {

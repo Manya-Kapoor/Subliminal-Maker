@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RATE, mix, durationFor, toWav } from "../dist/mix.js";
-import { generateLines } from "../dist/generate.js";
+import { RATE, mix, durationFor, toWav } from "../dist/client/mix.js";
+import { generateLines } from "../dist/client/generate.js";
 
 const tone = (hz, seconds, amp = .5) => Float32Array.from({ length: Math.round(RATE * seconds) }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / RATE));
 const clips = [tone(317,.4),tone(713,.55),tone(101,.3)];

@@ -24,22 +24,11 @@ Enable YouTube Data API v3 for a Google Cloud project and create a key restricte
 
 In Google Cloud, select your project, click **Enable** on the [YouTube Data API v3 page](https://console.cloud.google.com/apis/library/youtube.googleapis.com), then choose **Create credentials → API key** on the [Credentials page](https://console.cloud.google.com/apis/credentials). Under **API restrictions**, select **Restrict key → YouTube Data API v3** and save.
 
-For local use on Windows, stop the previous local server and run this in PowerShell from the cloned repository. Paste the key at the masked prompt. The app receives the value for this run.
-
-~~~powershell
-$privateKey = Read-Host 'YouTube API key' -AsSecureString
-try {
-    $env:YOUTUBE_API_KEY = [System.Net.NetworkCredential]::new('', $privateKey).Password
-    node server.mjs
-} finally {
-    Remove-Item Env:YOUTUBE_API_KEY -ErrorAction SilentlyContinue
-    $privateKey.Dispose()
-}
-~~~
+With the local app running, open [Connect YouTube](http://127.0.0.1:4173/setup/youtube), paste the key in the masked field, and choose **Test and save key**. The server checks a real search before writing the key to the Git-ignored .env.youtube.local file outside the web directory. The key takes effect immediately. A server started with YOUTUBE_API_KEY in its environment uses that setting instead.
 
 Open the local app, choose **YouTube audio**, enter a song title, and click **Search**.
 
-Serving dist alone supports the local speech, file upload, previews, and all four exports. Live YouTube search also requires the two API routes in server.mjs on the same origin. With search unconfigured, the site explains this in the YouTube option and accepts a background file.
+The published Site serves the same API routes from dist/server/index.js and the browser app from dist/client. Add YOUTUBE_API_KEY as a **secret** in the Site's runtime environment and redeploy the saved version to apply it. The local key-entry page is available only on your computer. A standalone static host can serve dist/client, and requires the server routes for live YouTube searches.
 
 ## Verification and development
 

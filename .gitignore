@@ -3,4 +3,5 @@ node_modules/
 .qa/
 .sites-runtime/
 .env
+.env.*
 *.log
