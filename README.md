@@ -1,9 +1,9 @@
 # Subliminal Maker
 
-Open the studio at [localhost:4173](http://127.0.0.1:4173). From the workspace root, start it with Node.js 20 or newer.
+From the cloned repository, start the app with Node.js 20 or newer, then open [Subliminal Maker](http://127.0.0.1:4173).
 
 ~~~powershell
-node .\studio\server.mjs
+npm start
 ~~~
 
 The server binds to the loopback interface. Set the PORT environment variable to use a different port. The prepared fonts, English speech engine, media encoder, and nature loops are included in the dist directory. Starting the site does not require an installation step.
@@ -21,6 +21,23 @@ The offline mixer changes speech tempo with overlapping, waveform-matched audio 
 ## Optional YouTube search
 
 Enable YouTube Data API v3 for a Google Cloud project and create a key restricted to that API. Set YOUTUBE_API_KEY in the server environment before starting the app. Use your platform's secret store for a persistent deployment. The browser requests /api/youtube, and the server contacts the official search endpoint. Listening uses the official embedded YouTube player. [YouTube Data API setup](https://developers.google.com/youtube/v3/getting-started) and [search reference](https://developers.google.com/youtube/v3/docs/search/list).
+
+In Google Cloud, select your project, click **Enable** on the [YouTube Data API v3 page](https://console.cloud.google.com/apis/library/youtube.googleapis.com), then choose **Create credentials → API key** on the [Credentials page](https://console.cloud.google.com/apis/credentials). Under **API restrictions**, select **Restrict key → YouTube Data API v3** and save.
+
+For local use on Windows, stop the previous local server and run this in PowerShell from the cloned repository. Paste the key at the masked prompt. The app receives the value for this run.
+
+~~~powershell
+$privateKey = Read-Host 'YouTube API key' -AsSecureString
+try {
+    $env:YOUTUBE_API_KEY = [System.Net.NetworkCredential]::new('', $privateKey).Password
+    node server.mjs
+} finally {
+    Remove-Item Env:YOUTUBE_API_KEY -ErrorAction SilentlyContinue
+    $privateKey.Dispose()
+}
+~~~
+
+Open the local app, choose **YouTube audio**, enter a song title, and click **Search**.
 
 Serving dist alone supports the local speech, file upload, previews, and all four exports. Live YouTube search also requires the two API routes in server.mjs on the same origin. With search unconfigured, the site explains this in the YouTube option and accepts a background file.
 
