@@ -53,7 +53,7 @@ h3 svg.icon,.mode-title svg.icon{color:#8b5581;width:20px;height:20px}
 #lines-dialog::backdrop{background:#321b2d55}.dialog-title{display:flex;justify-content:space-between;align-items:center;gap:16px}
 #lines-dialog>.note{margin-top:9px}#generated-lines{padding-left:26px;margin:19px 0}
 #generated-lines li::marker{color:#8f6784;font-variant-numeric:tabular-nums}
-#generated-lines textarea{min-height:44px;font-size:.93rem}.prompt-actions #generate{margin:0}
+#generated-lines textarea{field-sizing:content;min-height:3.1em;font-size:.93rem}.prompt-actions #generate{margin:0}
 input:not([type=range]):not([type=radio]),textarea{border:1px solid #cdbdc9;border-radius:7px;background:#fffefd;font-size:.94rem}
 textarea{resize:vertical;display:block;width:100%;min-height:58px;padding:11px 13px;line-height:1.4}
 input::placeholder,textarea::placeholder{color:#8b7b8a;opacity:1}

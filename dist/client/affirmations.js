@@ -57,7 +57,7 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
       } else {
         const isManual = item.source === "manual";
         const label = isManual ? "Affirmation " + ++manualNumber : "Generated affirmation " + ++generatedNumber;
-        const field = document.createElement("textarea"); field.rows = isManual ? 2 : 1; field.value = item.text;
+        const field = document.createElement("textarea"); field.rows = 2; field.value = item.text;
         field.placeholder = "Write an affirmation…"; field.setAttribute("aria-label",label);
         field.oninput = () => { item.text = field.value; changed(); };
         row.className = "entry"; removeButton.setAttribute("aria-label","Remove " + label.toLowerCase());
