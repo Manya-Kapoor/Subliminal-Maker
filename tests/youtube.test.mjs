@@ -20,6 +20,7 @@ test("the server searches the official API and returns embeddable video results"
     assert.equal(endpoint.searchParams.get("videoEmbeddable"),"true");
     assert.equal(endpoint.searchParams.has("key"),false);
     assert.equal(options.headers["X-Goog-Api-Key"],key);
+    assert.equal(options.redirect,"manual");
     return Response.json({items:[{id:{videoId:"12345678901"},snippet:{title:"Soft rain"}}]});
   });
   const result = await worker.fetch(request("/api/youtube?q=rain+sounds"),{YOUTUBE_API_KEY:key});

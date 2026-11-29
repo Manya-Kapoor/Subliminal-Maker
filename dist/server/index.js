@@ -9,8 +9,11 @@ export async function youtubeSearch(query, key) {
   const params = new URLSearchParams({ part: "snippet", type: "video", videoEmbeddable: "true", maxResults: "5", q: query.trim().slice(0, 200) });
   try {
     const response = await fetch("https://www.googleapis.com/youtube/v3/search?" + params, {
-      headers: { "X-Goog-Api-Key": key }, signal: AbortSignal.timeout(12000), redirect: "error"
+      headers: { "X-Goog-Api-Key": key }, signal: AbortSignal.timeout(12000), redirect: "manual"
     });
+    if (response.status >= 300 && response.status < 400) {
+      return json({ error: "Google redirected the search request. Try your search again." }, 502);
+    }
     const result = await response.json();
     if (!response.ok) {
       const reasons = [...(result.error?.errors || []), ...(result.error?.details || [])].map(item => item.reason);
