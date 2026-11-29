@@ -1,0 +1,33 @@
+# Subliminal Maker
+
+Open the studio at [localhost:4173](http://127.0.0.1:4173). From the workspace root, start it with Node.js 20 or newer.
+
+~~~powershell
+node .\studio\server.mjs
+~~~
+
+The server binds to the loopback interface. Set the PORT environment variable to use a different port. The prepared fonts, English speech engine, media encoder, and nature loops are included in the dist directory. Starting the site does not require an installation step.
+
+## Making a mix
+
+1. Write affirmations, generate editable lines from a prompt, or add recordings. Entries play in their creation order. **Listen to voice** previews the original voices. The prompt generator uses local English phrase templates and the subject of the request.
+2. Adjust speed, layer count, or volume. **Preview** uses that section's draft and the other sections' saved values. **Save** applies only its own section. Text, recorded sources, saved settings, and the audio duration stay in this browser's IndexedDB.
+3. Choose a background. **Same affirmations** uses the full sequence at normal speed. **YouTube audio** uses a local audio file for the mix. **Silent** leaves the voices on their own.
+4. Download WAV or MP3. The automatic duration accommodates the full sequence and the normal-speed background when selected. Enter seconds to set another duration. **Use auto** restores automatic timing.
+5. For video, choose a looping GIF, order up to ten pictures using their arrow controls, or upload a clip. Each slide lasts three seconds. A custom clip sets the video duration and automatically determines the overlapping layers from the voice sequence length. Audio-only downloads keep the original manual settings. Save the visual selection before exporting MP4 or WebM.
+
+The offline mixer changes speech tempo with overlapping, waveform-matched audio segments. Layer start offsets span the sequence, and gain is calculated across the whole cycle so previews match exports. The MP4 encoder uses H.264 and AAC, and the WebM encoder uses VP8 and Opus. An uploaded video's original soundtrack is replaced during encoding. Longer tracks and larger source files use more browser memory. Closing the render panel cancels the active render.
+
+## Optional YouTube search
+
+Enable YouTube Data API v3 for a Google Cloud project and create a key restricted to that API. Set YOUTUBE_API_KEY in the server environment before starting the app. Use your platform's secret store for a persistent deployment. The browser requests /api/youtube, and the server contacts the official search endpoint. Listening uses the official embedded YouTube player. [YouTube Data API setup](https://developers.google.com/youtube/v3/getting-started) and [search reference](https://developers.google.com/youtube/v3/docs/search/list).
+
+Serving dist alone supports the local speech, file upload, previews, and all four exports. Live YouTube search also requires the two API routes in server.mjs on the same origin. With search unconfigured, the site explains this in the YouTube option and accepts a background file.
+
+## Verification and development
+
+From the studio directory, install the development dependencies with npm ci. Run npm test for deterministic mixer and prompt-generation checks. With the local server running, run npm run test:browser for the full Chrome download and playback workflow. Set CHROME_PATH if Chrome or Edge is installed in a different location.
+
+The browser test reads each downloaded file back from disk, checks its audio signal and playback, compares GIF video frames, checks the colors of reordered slideshow frames, and compares the custom video's duration and soundtrack with the source. Test outputs and desktop/mobile screenshots are saved in the ignored .qa directory.
+
+Run npm run prepare:assets to rebuild the redistributable browser dependencies from the locked packages. The studio uses meSpeak/eSpeak for English speech, FFmpeg.wasm for encoding, and locally bundled DM Sans and Instrument Serif fonts. The nature loops are original artwork. [meSpeak](https://www.masswerk.at/mespeak/), [FFmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm), and [Fontsource](https://fontsource.org/).

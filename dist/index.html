@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#fbf8f5">
+  <meta name="description" content="Write or record affirmations, layer your voices, and download a custom audio track or video.">
+  <title>Subliminal Maker</title>
+  <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <main class="studio">
+    <header class="hero">
+      <div class="hero-copy">
+        <div class="title-line"><img src="assets/mark.svg" width="42" height="42" alt=""><h1>Subliminal Maker</h1></div>
+        <p>A subliminal layers quiet spoken affirmations into audio. Some people use it in law of attraction and manifestation practices to focus on an intention.</p>
+      </div>
+      <div class="voice-monitor">
+        <div id="waveform" aria-hidden="true"></div>
+        <button id="listen" class="monitor-button"><i data-icon="play"></i> Listen to voice</button>
+      </div>
+    </header>
+
+    <section class="sources" aria-labelledby="affirmations-heading">
+      <div class="section-heading"><h2 id="affirmations-heading">Affirmations</h2><span class="entry-count" id="entry-count">1 entry</span></div>
+      <div class="source-panel">
+        <div class="source-cell">
+          <h3><i data-icon="pen"></i>Write your own</h3>
+          <div id="entries"></div>
+          <button id="add-entry" class="soft wide"><i data-icon="plus"></i>Add more</button>
+        </div>
+        <div class="source-cell">
+          <h3><i data-icon="spark"></i><label for="prompt">Custom prompt</label></h3>
+          <textarea id="prompt" rows="2" placeholder="Describe your intention…"></textarea>
+          <button id="generate" class="soft wide"><i data-icon="spark"></i>Generate</button>
+        </div>
+        <div class="source-cell voice-cell">
+          <h3><i data-icon="mic"></i>Your own voice</h3>
+          <button class="drop-zone" id="voice-upload"><i data-icon="mic"></i><strong>Upload audio</strong><small>Choose recordings or drop them here</small></button>
+          <input type="file" id="voices" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm" multiple hidden>
+          <div id="recordings"></div>
+        </div>
+      </div>
+    </section>
+    <section id="mix-settings" aria-label="Affirmation mix settings"></section>
+
+    <section class="group" aria-labelledby="background-heading">
+      <div class="section-heading"><h2 id="background-heading">Choose background music</h2></div>
+      <div class="choices" role="radiogroup" aria-labelledby="background-heading" id="background-options">
+        <label class="choice"><span class="choice-title"><input type="radio" name="background" value="same">Same affirmations</span><small>Play each one in order at 1×.</small></label>
+        <label class="choice"><span class="choice-title"><input type="radio" name="background" value="youtube">YouTube audio</span><small><i data-icon="search"></i>Search songs or videos…</small></label>
+        <label class="choice"><span class="choice-title"><input type="radio" name="background" value="silent" checked>Silent</span><small>No background audio.</small></label>
+      </div>
+      <div id="youtube-panel" class="detail-panel" hidden>
+        <div><form id="youtube-form" class="search-form"><label class="search-field"><i data-icon="search"></i><input id="youtube-query" aria-label="Search songs or videos on YouTube" placeholder="Search songs or videos…"></label><button>Search</button></form>
+          <p class="note" id="youtube-status" role="status"></p><div id="youtube-results"></div><div id="youtube-player"></div></div>
+        <div><button id="music-upload" class="soft"><i data-icon="music"></i>Use audio file for mix</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Listen on YouTube. Choose a file you have permission to use for mix previews and downloads.</p><span id="music-name" class="file-name"></span></div>
+      </div>
+      <div class="group-actions" data-controls="background"></div>
+    </section>
+
+    <section class="download-group" aria-labelledby="audio-heading">
+      <div><h2 id="audio-heading">Download audio</h2><div class="duration-line"><label for="duration"><i data-icon="clock"></i>Track duration</label><input type="number" id="duration" min="0.1" step="0.1" placeholder="Auto" aria-label="Track duration in seconds"><span id="duration-info">seconds</span><button id="reset-duration" class="text-button" hidden>Use auto</button></div></div>
+      <div class="format-buttons"><button data-export="wav" aria-label="Download WAV"><i data-icon="download"></i>WAV</button><button data-export="mp3" aria-label="Download MP3"><i data-icon="download"></i>MP3</button></div>
+    </section>
+    <section class="group video-group" aria-labelledby="video-heading">
+      <div class="section-heading"><h2 id="video-heading">Convert to video <span class="optional">(optional)</span></h2></div>
+      <div class="video-choices">
+        <div class="video-card" data-mode="gif">
+          <button class="mode-title" data-select="gif" aria-pressed="true"><span><i data-icon="gif"></i>GIF</span><b class="selection-dot"></b></button>
+          <label class="search-field"><i data-icon="search"></i><input type="search" id="gif-search" placeholder="Search GIFs…" aria-label="Search GIF library"></label>
+          <div id="gif-library" class="gif-library"></div>
+          <button id="gif-upload" class="soft wide"><i data-icon="upload"></i>Upload GIF</button><input type="file" id="gif-file" accept="image/gif" hidden>
+          <small>Loop the selected GIF.</small>
+        </div>
+        <div class="video-card" data-mode="pictures">
+          <button class="mode-title" data-select="pictures" aria-pressed="false"><span><i data-icon="image"></i>Pictures</span><b class="selection-dot"></b></button>
+          <div class="visual-well" id="picture-well"><i data-icon="stack"></i></div>
+          <button id="pictures-upload" class="soft wide"><i data-icon="plus"></i>Choose images</button><input type="file" id="pictures" accept="image/*" multiple hidden>
+          <small>Loop a slideshow of up to 10 images.</small>
+        </div>
+        <div class="video-card" data-mode="custom">
+          <button class="mode-title" data-select="custom" aria-pressed="false"><span><i data-icon="video"></i>Custom video</span><b class="selection-dot"></b></button>
+          <div class="visual-well" id="video-well"><i data-icon="film"></i></div>
+          <button id="video-upload" class="soft wide"><i data-icon="upload"></i>Upload video</button><input type="file" id="video-file" accept="video/*" hidden>
+          <small>The video length overrides your layer count.</small>
+        </div>
+      </div>
+      <div class="group-actions" data-controls="visual"></div>
+    </section>
+    <section class="download-group last"><h2>Download video</h2><div class="format-buttons"><button data-export="mp4" aria-label="Download MP4"><i data-icon="download"></i>MP4</button><button data-export="webm" aria-label="Download WebM"><i data-icon="download"></i>WebM</button></div></section>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <aside class="player-dock" id="dock" aria-label="Media preview and export" hidden>
+    <div class="dock-head"><strong id="dock-title"></strong><button id="dock-close" class="icon-button" aria-label="Close player"><i data-icon="close"></i></button></div>
+    <div id="dock-content"></div>
+  </aside>
+</body>
+</html>
