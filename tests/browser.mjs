@@ -111,7 +111,7 @@ try {
     await page.locator("#dock-close").click();
   }
   assert.equal(samples.size,6); await page.reload();
-  assert.ok(await page.locator('input[name=voice][value=theo]').isChecked());
+  assert.ok(await page.locator('input[name=voice][value=bm_george]').isChecked());
   console.log("Six voice selections produced six distinct WAV samples and the last choice survived reload.");
   await page.locator("#listen").click();await mediaReady("#dock audio");await page.locator("#dock-close").click();
   await setRange("speed",1);await setRange("layers",1);await setRange("volume",100);

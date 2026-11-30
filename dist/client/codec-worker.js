@@ -39,7 +39,8 @@ self.onmessage = async ({ data }) => {
     } else {
       args.push("-i", "mix.wav", "-c:a", "libmp3lame", "-b:a", "160k");
     }
-    if (video && visual.attribution) args.push("-metadata", "comment=" + visual.attribution);
+    const attribution = [data.credit,video && visual.attribution].filter(Boolean).join(" | ");
+    if (attribution) args.push("-metadata", "comment=" + attribution);
     const name = "subliminal." + format;
     const message = video ? "Rendering " + format.toUpperCase() + "…" : "Encoding MP3…";
     self.postMessage({ message, progress: .02 });

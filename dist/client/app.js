@@ -3,7 +3,7 @@ import { setupAffirmations } from "./affirmations.js";
 import { parseYouTubeLink, createYouTubePlayer } from "./youtube.js";
 import { voices, getVoice } from "./voices.js";
 import { restore, persist } from "./storage.js";
-import { decodeFile, prepareClips, renderMedia } from "./media.js";
+import { decodeFile, prepareClips, renderMedia, musicCredit } from "./media.js";
 import { durationFor } from "./mix.js";
 import { scenes, setupVisuals } from "./visuals.js";
 
@@ -14,7 +14,9 @@ const sliders = [
   { key:"volume", label:"Volume of layered affirmations", min:1, max:100, step:1, suffix:"%" }
 ];
 const defaults = { speed:1.5, layers:12, volume:25, background:{mode:"silent",file:null}, visual:{mode:"gif",gif:scenes[0],pictures:[],custom:null} };
-const previous = await restore().catch(() => null);
+const [previous, catalog] = await Promise.all([restore().catch(() => null),
+  fetch("licensed-soundtracks.json").then(r => { if (!r.ok) throw new Error(); return r.json(); }).catch(() => ({}))]);
+const artistTrack = id => Object.hasOwn(catalog,id) ? catalog[id] : null;
 const saved = { ...defaults, ...previous?.settings };
 // Persist the small selection synchronously. A refresh can interrupt IndexedDB
 // while it is still committing the larger recordings and artwork.
@@ -37,8 +39,9 @@ const draft = { ...saved };
 let duration = previous?.duration || null;
 let timer, durationTimer, durationRevision = 0;
 let active, playerURL, toastTimer;
+let monitorAudio, monitorURL, startVoiceOnPlay = false;
 const feedback = new Map();
-const unavailable = "YouTube search needs a server API key. You can still use an audio file for your mix.";
+const unavailable = "YouTube search needs a server API key. You can still paste a video link or browse the licensed recordings.";
 
 function notify(message) {
   clearTimeout(toastTimer); $("toast").textContent = message; $("toast").hidden = false;
@@ -58,7 +61,7 @@ function updateDuration() {
   $("duration").placeholder = "Auto";
   durationTimer = setTimeout(async () => {
     try {
-      const clips = await prepareClips(sources.activeEntries(),saved.voice);
+      const clips = await prepareClips(sources.activeEntries(),saved.voice,{cachedOnly:true});
       if (revision !== durationRevision) return;
       const seconds = durationFor(clips, { speed:saved.speed, background:saved.background.mode });
       $("duration").placeholder = seconds ? String(Math.ceil(seconds * 10) / 10) : "Auto";
@@ -97,6 +100,19 @@ function paintControls() {
   document.querySelectorAll("input[name=background]").forEach(input => input.checked = draft.background.mode === input.value);
   $("youtube-panel").hidden = draft.background.mode !== "youtube";
   $("music-name").textContent = draft.background.file?.name || "";
+  const video = draft.background.video;
+  $("licensed-choice").value = !draft.background.file && artistTrack(video?.id) ? video.id : "";
+  if (draft.background.mode === "youtube" && video) {
+    const track = artistTrack(video.id), availability = $("mix-availability");
+    $("copy-credit").hidden = !track || Boolean(draft.background.file);
+    if (draft.background.file) availability.textContent = "Your audio file supplies the music for previews and downloads.";
+    else if (track) {
+      const source = document.createElement("a"); source.href = track.source; source.target = "_blank"; source.rel = "noopener";
+      source.textContent = track.title + " by " + track.artist;
+      const license = document.createElement("a"); license.href = track.licenseUrl; license.target = "_blank"; license.rel = "noopener"; license.textContent = track.license;
+      availability.replaceChildren("Mix & download · ",source," · ",license,". Credit is included in your export. If you post it on YouTube, include this music credit in the description.");
+    } else availability.textContent = "Listen alongside your affirmations here. This recording has no linked, licensed download.";
+  }
 }
 function validateSection(key) {
   if (key === "background" && draft.background.mode === "youtube" && !draft.background.file && !draft.background.video) throw new Error("Choose a YouTube video or attach a soundtrack first.");
@@ -118,29 +134,56 @@ document.querySelectorAll("[data-export]").forEach(button => button.onclick = ()
 
 function stop() {
   active?.abort(); active = null;
+  const wasMonitoring = !$("voice-monitor").hidden;
+  startVoiceOnPlay = false;
+  if (monitorAudio) { monitorAudio.pause(); monitorAudio.removeAttribute("src"); monitorAudio.load(); monitorAudio = null; }
+  if (monitorURL) { URL.revokeObjectURL(monitorURL); monitorURL = null; }
+  $("voice-monitor-audio").replaceChildren(); $("voice-monitor").hidden = true;
+  if (wasMonitoring) youtube.pause();
   $("dock-content").querySelectorAll("audio, video").forEach(media => { media.pause(); media.removeAttribute("src"); media.load(); });
   $("dock-content").replaceChildren(); $("dock").hidden = true;
   if (playerURL) { URL.revokeObjectURL(playerURL); playerURL = null; }
 }
+async function listenAlongside(selected, settings) {
+  const request = new AbortController(); active = request;
+  $("voice-monitor").hidden = false;
+  $("voice-monitor-status").textContent = "Preparing your affirmations…";
+  $("youtube-player").scrollIntoView({block:"center"});
+  try {
+    const blob = await renderMedia(selected,{...settings,background:{mode:"silent"}},"wav",request.signal,
+      message => { if (!request.signal.aborted) $("voice-monitor-status").textContent = message; });
+    request.signal.throwIfAborted();
+    monitorURL = URL.createObjectURL(blob); monitorAudio = document.createElement("audio");
+    monitorAudio.src = monitorURL; monitorAudio.controls = true; monitorAudio.setAttribute("aria-label","Your affirmations");
+    monitorAudio.onended = () => { youtube.pause(); $("voice-monitor-status").textContent = "Preview finished."; };
+    $("voice-monitor-audio").replaceChildren(monitorAudio);
+    $("voice-monitor-status").textContent = "Listen with both players. Use their volume controls to balance the music and voice.";
+    startVoiceOnPlay = true;
+    if (document.visibilityState === "visible") youtube.preview();
+  } catch (error) { if (!request.signal.aborted) $("voice-monitor-status").textContent = error.message; }
+}
+$("stop-monitor").onclick = stop;
+document.addEventListener("visibilitychange",() => { if (document.hidden && !$("voice-monitor").hidden) stop(); });
 async function run(section, format, preview, selected = sources.activeEntries()) {
   stop();
   const settings = { ...saved, duration, previewLimit:preview ? 8 : null };
-  if (section === "solo" || section === "sample") Object.assign(settings,{ speed:1,volume:100,layers:1,background:{mode:"silent"},duration:null });
+  if (section === "solo") Object.assign(settings,{ speed:1,volume:100,layers:1,background:{mode:"silent"},duration:null });
   else if (section) settings[section] = draft[section];
-  const onlineOnly = settings.background.mode === "youtube" && !settings.background.file;
+  settings.artistTrack = settings.background.mode === "youtube" && !settings.background.file && artistTrack(settings.background.video?.id);
+  const onlineOnly = settings.background.mode === "youtube" && !settings.background.file && !settings.artistTrack;
   if (section === "background" && onlineOnly) {
-    if (draft.background.video) youtube.preview(); else notify("Choose a search result or paste a YouTube link first.");
+    if (draft.background.video) await listenAlongside(selected,settings); else notify("Choose a search result or paste a YouTube link first.");
     return;
   }
   if (onlineOnly && !preview) {
-    $("dock-title").textContent = "Attach a soundtrack to export";
-    $("dock-content").textContent = "Your YouTube video is selected for listening. Attach an audio file for the download, or save Silent to export only affirmations.";
+    $("dock-title").textContent = "This recording is available for listening";
+    $("dock-content").textContent = "The studio has no licensed download for this video. Choose a result marked “Mix & download” to export with music, or use an audio file you have permission to mix.";
     $("dock").hidden = false; return;
   }
   if (onlineOnly) settings.background = { mode:"silent" };
   youtube.pause();
   const request = new AbortController(); active = request;
-  $("dock-title").textContent = section === "solo" || section === "sample" ? "Voice preview" : preview ? (onlineOnly ? "Affirmations preview" : format === "wav" ? "Mix preview" : "Video preview") : "Download " + format.toUpperCase();
+  $("dock-title").textContent = section === "solo" ? "Voice preview" : preview ? (onlineOnly ? "Affirmations preview" : format === "wav" ? "Mix preview" : "Video preview") : "Download " + format.toUpperCase();
   $("dock").hidden = false;
   const label = document.createElement("p"), bar = document.createElement("progress"); bar.max = 1;
   $("dock-content").append(label,bar);
@@ -149,6 +192,7 @@ async function run(section, format, preview, selected = sources.activeEntries())
       label.textContent = message + (fraction > 0 ? " " + Math.round(fraction * 100) + "%" : ""); bar.value = fraction;
     });
     request.signal.throwIfAborted();
+    updateDuration();
     const url = URL.createObjectURL(blob); playerURL = url;
     const player = document.createElement(["mp4","webm"].includes(format) ? "video" : "audio");
     player.src = url; player.controls = true; player.playsInline = true; player.preload = "metadata";
@@ -174,6 +218,7 @@ const sources = setupAffirmations(previous, {
 function paintVoice() {
   const recorded = document.querySelector('input[name=source]:checked')?.value === "voice";
   $("voice-note").hidden = !recorded;
+  $("voice-loading-note").hidden = recorded;
   $("sample-voice").disabled = recorded;
   document.querySelectorAll('input[name=voice]').forEach(input => { input.disabled = recorded; input.checked = input.value === saved.voice; });
 }
@@ -191,7 +236,15 @@ for (const gender of ["Female","Male"]) {
   $("voice-choices").append(group);
 }
 paintVoice();
-$("sample-voice").onclick = () => run("sample","wav",true,[{text:sources.activeEntries()[0]?.text || "I give myself time to learn something new."}]);
+$("sample-voice").onclick = () => {
+  stop(); youtube.pause();
+  const voice = getVoice(saved.voice);
+  const sample = document.createElement("audio");
+  sample.controls = true; sample.src = "assets/voice-samples/" + voice.name + ".wav";
+  $("dock-title").textContent = voice.name + " · Voice sample";
+  $("dock-content").replaceChildren(sample); $("dock").hidden = false;
+  sample.play().catch(() => {});
+};
 $("duration").value = duration || "";
 $("duration").oninput = () => {
   if ($("duration").value && (!$("duration").validity.valid || !Number.isFinite($("duration").valueAsNumber))) return;
@@ -203,17 +256,24 @@ $("duration").onchange = () => {
 $("reset-duration").onclick = () => { duration = null; $("duration").value = ""; updateDuration(); scheduleStore(); };
 
 let youtubeAvailable = false;
+function updateVideoTitle(id,title) {
+  if (!title || draft.background.video?.id !== id) return;
+  draft.background = { ...draft.background, video:{...draft.background.video,title} };
+  $("selected-title").textContent = "Selected · " + title;
+  if (saved.background.mode === "youtube" && saved.background.video?.id === id) {
+    saved.background = { ...saved.background, video:{...saved.background.video,title} };
+    if (draft.background.file === saved.background.file && draft.background.mode === "youtube") draft.background = saved.background;
+    rememberBackground(); scheduleStore();
+  }
+}
 const youtube = createYouTubePlayer($("youtube-player"),message => $("video-status").textContent = message,
-  (id,title) => {
-    if (draft.background.video?.id !== id) return;
-    draft.background = { ...draft.background, video:{...draft.background.video,title} };
-    $("selected-title").textContent = "Selected · " + title;
-    if (saved.background.mode === "youtube" && saved.background.video?.id === id) {
-      saved.background = { ...saved.background, video:{...saved.background.video,title} };
-      if (draft.background.file === saved.background.file && draft.background.mode === "youtube") draft.background = saved.background;
-      rememberBackground(); scheduleStore();
+  updateVideoTitle,() => {
+    $("dock-content").querySelectorAll("audio,video").forEach(media => media.pause());
+    if (monitorAudio && startVoiceOnPlay) {
+      startVoiceOnPlay = false;
+      monitorAudio.play().catch(() => { $("voice-monitor-status").textContent = "Press play on your affirmations to hear both together."; });
     }
-  },() => $("dock-content").querySelectorAll("audio,video").forEach(media => media.pause()));
+  },() => { if (monitorAudio && !monitorAudio.paused) { monitorAudio.pause(); startVoiceOnPlay = !monitorAudio.ended; } });
 function paintVideo() {
   const video = draft.background.mode === "youtube" && draft.background.video;
   $("selected-video").hidden = !video;
@@ -224,6 +284,11 @@ function paintVideo() {
   if (video.start) watch.searchParams.set("t",video.start + "s");
   $("youtube-watch").href = watch.href;
   youtube.show(video);
+  if (!video.title) {
+    fetch("api/video-title/" + encodeURIComponent(video.id)).then(async response => {
+      if (response.ok) updateVideoTitle(video.id,(await response.json()).title);
+    }).catch(() => {});
+  }
 }
 const localSetup = ["localhost","127.0.0.1"].includes(location.hostname);
 function showUnavailable() {
@@ -238,6 +303,7 @@ fetch("api/config").then(response => response.json()).then(value => {
   if (youtubeAvailable) $("youtube-status").textContent = ""; else showUnavailable();
 }).catch(showUnavailable);
 document.querySelectorAll("input[name=background]").forEach(input => input.onchange = () => {
+  stop();
   draft.background = { ...draft.background,mode:input.value }; feedback.delete("background");
   paintVideo(); paintControls();
 });
@@ -249,11 +315,27 @@ $("music").onchange = async event => {
 };
 function chooseYouTubeVideo(video) {
   stop();
-  const differentVideo = draft.background.video && draft.background.video.id !== video.id;
+  const differentVideo = draft.background.video?.id !== video.id;
+  video = {...video,title:video.title || (!differentVideo && draft.background.video?.title) || artistTrack(video.id)?.title || ""};
   saved.background = draft.background = {mode:"youtube",video,file:differentVideo ? null : draft.background.file};
   rememberBackground(); feedback.set("background","Saved"); paintControls(); paintVideo(); updateDuration(); storeProject();
   $("selected-title").scrollIntoView({block:"nearest"});
 }
+for (const [id,track] of Object.entries(catalog).sort((a,b) => a[1].title.localeCompare(b[1].title))) {
+  $("licensed-choice").add(new Option(track.title + " · " + track.artist,id));
+}
+$("soundtrack-library").hidden = !$("licensed-choice").options[1];
+$("licensed-choice").onchange = event => {
+  const id = event.target.value, track = artistTrack(id);
+  if (track) chooseYouTubeVideo({id,title:track.title + " · " + track.artist});
+};
+$("copy-credit").onclick = async () => {
+  const track = artistTrack(draft.background.video?.id);
+  if (!track) return;
+  const credit = musicCredit(track);
+  try { await navigator.clipboard.writeText(credit); notify("Music credit copied."); }
+  catch { $("mix-availability").textContent = credit; }
+};
 $("youtube-link-form").onsubmit = event => {
   event.preventDefault();
   const video = parseYouTubeLink($("youtube-link").value);
@@ -264,6 +346,13 @@ $("youtube-link-form").onsubmit = event => {
   $("youtube-link-status").textContent = "";
   chooseYouTubeVideo(video);
 };
+$("youtube-link").addEventListener("paste",event => {
+  const text = event.clipboardData?.getData("text")?.trim();
+  const video = text && parseYouTubeLink(text);
+  if (!video) return;
+  event.preventDefault(); $("youtube-link").value = text; $("youtube-link-status").textContent = "";
+  chooseYouTubeVideo(video);
+});
 let searchRequest;
 $("youtube-form").onsubmit = async event => {
   event.preventDefault(); searchRequest?.abort(); searchRequest = new AbortController();
@@ -283,6 +372,7 @@ $("youtube-form").onsubmit = async event => {
       const thumbnail = new Image(); thumbnail.alt = ""; thumbnail.loading = "lazy";
       thumbnail.src = item.thumbnail || "https://i.ytimg.com/vi/" + item.id + "/default.jpg";
       const caption = document.createElement("span"); caption.textContent = title;
+      if (artistTrack(item.id)) { const badge = document.createElement("small"); badge.className = "mixable-label"; badge.textContent = "Mix & download"; caption.append(badge); }
       button.append(thumbnail,caption);
       button.onclick = () => { $("youtube-link-status").textContent = ""; chooseYouTubeVideo({id:item.id,title}); };
       $("youtube-results").append(button);

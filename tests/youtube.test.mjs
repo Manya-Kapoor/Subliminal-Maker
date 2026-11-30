@@ -38,3 +38,26 @@ test("non-API requests reach the app assets", async () => {
   const result=await worker.fetch(request("/assets/mark.svg"),{ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname)}});
   assert.equal(await result.text(),"/assets/mark.svg");
 });
+
+test("downloads resolve only cataloged originals and preserve the artist's audio bytes", async t => {
+  const original = "https://www.scottbuckley.com.au/library/wp-content/uploads/2021/01/test.mp3";
+  const id = "tG8DOwmS8MI", url = "/api/soundtracks/" + id;
+  const catalog = { [id]:{audio:original} };
+  const env = {ASSETS:{fetch:async req => {
+    assert.equal(new URL(req.url).pathname,"/licensed-soundtracks.json");
+    return Response.json(catalog);
+  }}};
+  const bytes = Uint8Array.of(0xff,0xf3,0x00,0xef);
+  const upstream = t.mock.method(globalThis,"fetch",async (url,options) => {
+    assert.equal(url,original); assert.equal(options.redirect,"manual");
+    return new Response(bytes);
+  });
+  const ok = await worker.fetch(request(url),env);
+  assert.equal(ok.headers.get("content-type"),"audio/mpeg");
+  assert.deepEqual(new Uint8Array(await ok.arrayBuffer()),bytes);
+  assert.equal((await worker.fetch(request("/api/soundtracks/N2cPyl83tkQ"),env)).status,404);
+  assert.equal((await worker.fetch(request("/api/soundtracks/bad-id"),env)).status,400);
+  catalog[id].audio = "https://other.example/track.mp3";
+  assert.equal((await worker.fetch(request(url),env)).status,502);
+  assert.equal(upstream.mock.callCount(),1);
+});

@@ -65,6 +65,7 @@
     <section class="voice-section" aria-labelledby="voice-heading">
       <div class="section-heading"><h2 id="voice-heading">Choose affirmation voice</h2><button id="sample-voice" class="preview"><i data-icon="play"></i>Preview voice</button></div>
       <div id="voice-choices" role="radiogroup" aria-labelledby="voice-heading"></div>
+      <p id="voice-loading-note" class="note">Voice samples play immediately. Reading your own text downloads the voice model once (about 93 MB).</p>
       <p id="voice-note" class="note" hidden>Your recording plays in your own voice. Choose a written source to use these voices.</p>
     </section>
     <section id="mix-settings" aria-label="Affirmation mix settings"></section>
@@ -82,9 +83,12 @@
           <form id="youtube-link-form" class="link-form"><label class="field-label" for="youtube-link">Or paste a YouTube link</label>
             <div class="search-form"><input id="youtube-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button>Use video</button></div>
             <p class="note" id="youtube-link-status" role="status"></p></form>
+          <div id="soundtrack-library" class="link-form" hidden><label class="field-label" for="licensed-choice">Music you can mix &amp; download</label>
+            <select id="licensed-choice"><option value="">Browse licensed recordings…</option></select></div>
           </div>
-        <div><div id="selected-video" hidden><strong id="selected-title"></strong><span class="note" id="video-status" role="status"></span><div id="youtube-player"></div><a id="youtube-watch" target="_blank" rel="noopener">Watch on YouTube</a></div>
-          <button id="music-upload" class="soft"><i data-icon="music"></i>Attach soundtrack for export</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Preview the selected video here. To include its music in a download, attach an audio file you have permission to use.</p><span id="music-name" class="file-name"></span></div>
+        <div><div id="selected-video" hidden><strong id="selected-title"></strong><p class="note" id="mix-availability"></p><button type="button" id="copy-credit" class="text-button" hidden>Copy music credit</button><span class="note" id="video-status" role="status"></span><div id="youtube-player"></div><a id="youtube-watch" target="_blank" rel="noopener">Watch on YouTube</a>
+          <div id="voice-monitor" hidden><strong>Affirmations preview</strong><p class="note" id="voice-monitor-status" role="status"></p><div id="voice-monitor-audio"></div><button id="stop-monitor" type="button" class="text-button">Close preview</button></div></div>
+          <button id="music-upload" class="soft"><i data-icon="music"></i>Use my audio file</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Videos marked “Mix &amp; download” include the artist’s licensed recording.</p><span id="music-name" class="file-name"></span></div>
       </div>
       <div class="group-actions" data-controls="background"></div>
     </section>

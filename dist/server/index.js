@@ -35,8 +35,44 @@ export async function youtubeSearch(query, key) {
   } catch { return json({ error: "The server could not reach YouTube. Try your search again." }, 502); }
 }
 
-export async function searchRoute(request, key) {
+async function originalSoundtrack(id, loadCatalog) {
+  if (!/^[\w-]{11}$/.test(id)) return json({error:"Invalid recording ID."},400);
+  try {
+    const catalog = await loadCatalog();
+    const track = Object.hasOwn(catalog,id) ? catalog[id] : null;
+    if (!track) return json({error:"No licensed original is available for this recording."},404);
+    const source = new URL(track.audio);
+    if (source.origin !== "https://www.scottbuckley.com.au" || !source.pathname.startsWith("/library/wp-content/uploads/") || !source.pathname.toLowerCase().endsWith(".mp3")) {
+      return json({error:"The artist's download location is unavailable."},502);
+    }
+    const response = await fetch(source.href,{redirect:"manual", signal:AbortSignal.timeout(45000)});
+    if (!response.ok || !response.body) return json({error:"The artist's recording could not be loaded. Please try again."},502);
+    return new Response(response.body,{headers:{"content-type":"audio/mpeg","cache-control":"private, max-age=3600"}});
+  } catch { return json({error:"Could not reach the soundtrack library. Please try again."},502); }
+}
+
+export async function searchRoute(request, key, loadCatalog) {
   const url = new URL(request.url);
+  if (url.pathname.startsWith("/api/video-title/")) {
+    if (request.method !== "GET") return json({error:"Use GET."},405);
+    const id = url.pathname.slice("/api/video-title/".length);
+    if (!/^[\w-]{11}$/.test(id)) return json({error:"Invalid video ID."},400);
+    const endpoint = new URL("https://www.youtube.com/oembed");
+    endpoint.searchParams.set("url","https://www.youtube.com/watch?v=" + id);
+    endpoint.searchParams.set("format","json");
+    try {
+      const response = await fetch(endpoint,{redirect:"manual",signal:AbortSignal.timeout(10000)});
+      if (response.ok) {
+        const {title} = await response.json();
+        if (typeof title === "string" && title) return json({title});
+      }
+    } catch { /* Users can still select videos when the title is unavailable. */ }
+    return json({error:"YouTube could not supply a title."},404);
+  }
+  if (url.pathname.startsWith("/api/soundtracks/")) {
+    if (request.method !== "GET") return json({error:"Use GET."},405);
+    return originalSoundtrack(url.pathname.slice("/api/soundtracks/".length),loadCatalog);
+  }
   if (!["/api/config","/api/youtube"].includes(url.pathname)) return null;
   if (request.method !== "GET") return json({ error: "Use GET." }, 405);
   if (url.pathname === "/api/config") return json({ youtube: Boolean(key) });
@@ -45,7 +81,11 @@ export async function searchRoute(request, key) {
 
 export default {
   async fetch(request, env) {
-    const response = await searchRoute(request, env.YOUTUBE_API_KEY);
+    const response = await searchRoute(request, env.YOUTUBE_API_KEY,async () => {
+      const asset = await env.ASSETS.fetch(new Request(new URL("/licensed-soundtracks.json",request.url)));
+      if (!asset.ok) throw new Error("Catalog unavailable");
+      return asset.json();
+    });
     if (response) return response;
     if (env.ASSETS) return env.ASSETS.fetch(request);
     return new Response("File not found.", { status: 404 });

@@ -67,8 +67,9 @@ export function mix(clips, options, music, onProgress = () => {}) {
   if (background === "youtube" && !bed?.length) throw new Error("Choose an audio file in YouTube audio for this mix.");
   const voiceGain = (volume / 100) * (bed ? .48 : .94) / Math.max(peak, Math.sqrt(count));
   const result = new Float32Array(length);
+  const bedStart = bed && background === "youtube" ? Math.floor((options.musicStart || 0) % (bed.length / RATE) * RATE) : 0;
   for (let i = 0; i < length; i++) {
-    result[i] = cycle[i % cycle.length] * voiceGain + (bed ? bed[i % bed.length] * .5 : 0);
+    result[i] = cycle[i % cycle.length] * voiceGain + (bed ? bed[(bedStart + i) % bed.length] * .5 : 0);
   }
   onProgress(1);
   return result;

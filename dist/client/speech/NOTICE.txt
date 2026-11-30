@@ -1,0 +1,16 @@
+The six English voice embeddings and vocabulary come from Hexgrad's Kokoro-82M v1.0 release.
+https://huggingface.co/hexgrad/Kokoro-82M
+https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0
+
+Speech inference uses the quantized ONNX conversion by the ONNX Community.
+https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231
+
+The English preprocessing in vendor/phonemize.js comes from kokoro-js, adapted to import the local phonemizer.
+https://github.com/hexgrad/kokoro/tree/main/kokoro.js
+vendor/phonemizer.js comes from phonemizer.js by Xenova.
+https://github.com/xenova/phonemizer.js
+The Apache License is included in vendor/Apache-2.0.txt.
+
+The phonemizer includes eSpeak NG. Its sources and GNU GPL license are available at:
+https://github.com/espeak-ng/espeak-ng
+https://github.com/espeak-ng/espeak-ng/blob/master/COPYING

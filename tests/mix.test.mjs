@@ -70,3 +70,23 @@ test("YouTube links open the intended video and preserve shared timestamps", () 
   assert.deepEqual(parseYouTubeLink("https://youtu.be/"+id+"?t=1m7s"),{id,start:67});
   for (const url of ["youtube.com/playlist?list=abc","https://example.com/watch?v="+id,"youtube.com/watch?v=invalid",""]) assert.equal(parseYouTubeLink(url),null);
 });
+
+test("licensed music starts at the shared timestamp and loops seamlessly", () => {
+  const music = new Float32Array(RATE*2);
+  music.fill(.2,0,RATE); music.fill(.6,RATE);
+  const samples = mix(clips,{...base,background:"youtube",volume:0,duration:1.5,musicStart:3},music);
+  assert.equal(samples[0],music[RATE]*.5);
+  assert.equal(samples[RATE],music[0]*.5);
+});
+
+test("existing projects retain the corresponding voice selection after the upgrade", async () => {
+  const {getVoice,voices} = await import("../dist/client/voices.js");
+  for (const [oldId,id] of Object.entries({
+    nora:"af_heart",clara:"af_bella",iris:"bf_emma",james:"am_michael",miles:"am_fenrir",theo:"bm_george"
+  })) {
+    assert.equal(getVoice(oldId).id,id);
+    assert.equal(getVoice(id).id,id);
+  }
+  assert.equal(getVoice().id,"af_heart");
+  assert.equal(voices.length,6);
+});

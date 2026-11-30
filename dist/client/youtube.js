@@ -35,10 +35,10 @@ function loadPlayerAPI() {
   return api;
 }
 
-export function createYouTubePlayer(container, setStatus, setTitle, onPlay) {
-  let player, frame, selected, ready = false;
+export function createYouTubePlayer(container, setStatus, setTitle, onPlay, onPause = () => {}) {
+  let player, frame, selected, ready = false, requested = false, playing = false;
   function clear() {
-    selected = null; ready = false; frame = null;
+    selected = null; ready = false; frame = null; requested = false; playing = false;
     player?.destroy(); player = null; container.replaceChildren();
   }
   function show(video) {
@@ -62,15 +62,18 @@ export function createYouTubePlayer(container, setStatus, setTitle, onPlay) {
           ready = true;
           const title = event.target.getVideoData()?.title;
           if (title) setTitle(video.id,title);
+          if (requested && !document.hidden) { requested = false; event.target.playVideo(); }
         },
         onStateChange(event) {
           if (frame !== element) return;
-          if (event.data === 1) { onPlay(); setStatus("Playing on YouTube."); }
-          if (event.data === 2 || event.data === 0) setStatus("Video selected.");
+          playing = event.data === 1;
+          if (playing) { onPlay(); setStatus("Playing on YouTube."); }
+          if (event.data === 2 || event.data === 0) { onPause(); setStatus("Video selected."); }
         },
         onAutoplayBlocked() { if (frame === element) setStatus("Press play inside the YouTube player to listen."); },
         onError(event) {
           if (frame !== element) return;
+          requested = false; playing = false; onPause();
           const messages = {
             2:"YouTube could not open this video ID.", 5:"This browser could not play the embedded video.",
             100:"This video is private or unavailable.", 101:"The owner has restricted embedded playback.",
@@ -81,11 +84,11 @@ export function createYouTubePlayer(container, setStatus, setTitle, onPlay) {
       }});
     }).catch(() => { if (frame === element) setStatus("Use the player controls or Watch on YouTube to listen."); });
   }
-  return { show, clear, pause() { if (ready) player?.pauseVideo(); },
+  return { show, clear, pause() { requested = false; if (ready) player?.pauseVideo(); },
     preview() {
       if (!selected) return;
       container.scrollIntoView({block:"center"}); frame?.focus({preventScroll:true});
-      if (ready) player?.playVideo();
+      if (playing) onPlay(); else if (ready) player?.playVideo(); else requested = true;
     }
   };
 }
