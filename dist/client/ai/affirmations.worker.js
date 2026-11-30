@@ -1,4 +1,5 @@
 import { env, pipeline, TextStreamer, InterruptableStoppingCriteria, StoppingCriteriaList } from "./vendor/transformers.min.js";
+import { candidateLines } from "./candidates.js";
 
 // Each job returns progress, an error, or a complete list of ideas or affirmations.
 // Terminating the worker cancels both model loading and inference.
@@ -33,15 +34,6 @@ async function getGenerator(report) {
   return generator;
 }
 
-function parseList(output) {
-  return output.replace(/<\|[\w_]+\|>/g,"").replace(/[*_]/g,"")
-    .split(/(?:^|\s+)\d{1,3}[.)]\s+|\n+/)
-    .map(line => line.trim().replace(/^[\s"'“”•\-]+|[\s"'“”]+$/g,""))
-    .map(line => line.match(/^.+?[.!?](?=\s|$)/)?.[0] || "")
-    .filter(line => line.length >= 12 && line.length <= 220
-      && /\b(?:I|my|me)\b/i.test(line));
-}
-
 const instructionWords = new Set(("about affirmations affirmation short positive generate write create give request want wants would like feel feeling feels someone myself more that this with when while into them these those your first person please help helps some each every words sentences lines specific practice practicing trying learning learn able need beginner starting start focus focused intention intentions three five ten make").split(" "));
 function topicWords(prompt) {
   const words = [...new Set((prompt.toLowerCase().match(/[a-z]{3,}/g) || []).filter(word => !instructionWords.has(word) &&
@@ -61,8 +53,8 @@ async function generate(prompt, count, ideas, report) {
   const system = ideas
     ? "You help someone find three concrete, personal angles for their affirmation practice. Write short requests that they can give an affirmation writer. Keep their subject and use their words. Return only the numbered requests."
     : "Write grounded, kind first-person affirmations in the speaker's voice. Attend closely to the situation, actions and feelings in their intention. Make each line practical, personal and different. Use varied natural language and concrete details. Avoid promises of fantasies, generic praise and repeated wording. Return only a numbered list.";
-  for (let attempt = 0; lines.length < count && attempt < Math.ceil(count / 5) + 5; attempt++) {
-    const remaining = Math.min(5, count - lines.length);
+  for (let attempt = 0; lines.length < count && attempt < Math.ceil(count / 5) + 8; attempt++) {
+    const remaining = Math.max(3, Math.min(5, count - lines.length));
     const brief = ideas
       ? (prompt ? "My topic: " + prompt : "Choose original intentions from different parts of everyday life.") + "\nWrite " + remaining + " imaginative one-sentence requests for affirmations. Explore a physical action, a small setback, and a sign of progress within this activity."
       : "My intention: " + prompt + "\nWrite " + remaining + " distinct first-person affirmations about this intention. Keep each to one complete sentence, around 10–16 words. Use the specific subject throughout.";
@@ -83,7 +75,7 @@ async function generate(prompt, count, ideas, report) {
       skip_prompt:true, skip_special_tokens:true,
       callback_function(fragment) {
         streamed += fragment;
-        if (parseList(prefix + streamed).length >= remaining) stop.interrupt();
+        if (candidateLines(prefix + streamed,ideas).length >= remaining) stop.interrupt();
         const number = Math.min(count, lines.length + 1 + (streamed.match(/\n\s*\d+[.)]/g) || []).length);
         if (number !== current) {
           current = number;
@@ -97,7 +89,7 @@ async function generate(prompt, count, ideas, report) {
       do_sample:true, temperature:ideas ? .65 : .45, top_p:.85, repetition_penalty:1.06,
       return_full_text: false
     });
-    for (const line of parseList(prefix + result[0].generated_text)) {
+    for (const line of candidateLines(prefix + result[0].generated_text,ideas)) {
       const key = line.toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
       if (roots.length && !roots.some(root => key.split(" ").some(word => word.startsWith(root)))) continue;
       if (!/bread|dough|loaf|bak(e|ing)/i.test(prompt) && /\b(bread|dough|loaf)\b/i.test(key)) continue;

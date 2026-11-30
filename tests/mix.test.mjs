@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { RATE, mix, durationFor, toWav } from "../dist/client/mix.js";
 import { requestedCount, suggestText } from "../dist/client/generate.js";
 import { parseYouTubeLink } from "../dist/client/youtube.js";
+import { candidateLines } from "../dist/client/ai/candidates.js";
 
 const tone = (hz, seconds, amp = .5) => Float32Array.from({ length: Math.round(RATE * seconds) }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / RATE));
 const clips = [tone(317,.4),tone(713,.55),tone(101,.3)];
@@ -55,6 +56,11 @@ test("prompts carry their requested count and each writer offers relevant sugges
   assert.match(suggestText("manual","I spe")[0],/^I speak/);
   assert.deepEqual(suggestText("prompt","juggling"),[]);
   assert.deepEqual(suggestText("prompt","pottery",["My pottery practice helps me slow down."]),["My pottery practice helps me slow down."]);
+});
+test("the writer keeps complete personal lines and removes instructions and copied prompt labels", () => {
+  const raw = "1. I steady the clay with both hands.\n2. Previous attempt on this topic: I am at a pottery class.\n3. Feel my clay move under my hands.\n4. Beneath my fingertips, I feel the wheel settle.\n5. I am halfway through";
+  assert.deepEqual(candidateLines(raw,false),["I steady the clay with both hands.","Beneath my fingertips, I feel the wheel settle."]);
+  assert.deepEqual(candidateLines("1. How can I prepare for a quiet bow change?",true),["How can I prepare for a quiet bow change?"]);
 });
 test("YouTube links open the intended video and preserve shared timestamps", () => {
   const id="dQw4w9WgXcQ";
