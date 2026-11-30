@@ -37,12 +37,15 @@
         </div>
         <div class="source-cell" id="prompt-pane" hidden>
           <label class="field-label" for="prompt">What would you like to focus on?</label>
-          <div class="suggest-wrap"><textarea id="prompt" rows="2" placeholder="Write five affirmations about speaking confidently…"></textarea></div>
+          <div class="suggest-wrap"><textarea id="prompt" rows="2" maxlength="3000" placeholder="I want to feel steady when I speak at my next team meeting…"></textarea></div>
           <div class="prompt-actions">
-            <button id="generate" class="save"><i data-icon="spark"></i>Generate</button>
+            <button id="generate" class="save"><i data-icon="spark"></i>Generate affirmations</button>
+            <button id="inspire" type="button">Suggest prompts with AI</button>
             <button id="preview-lines" aria-haspopup="dialog" disabled><i data-icon="list"></i>Preview list</button>
             <button id="cancel-generation" class="text-button" hidden>Cancel</button>
           </div>
+          <div id="prompt-ideas" aria-label="AI prompt suggestions" hidden></div>
+          <p class="note">Each new list has at least 10 affirmations. The AI downloads about 370 MB on first use. Writing a full list on your device can take a few minutes.</p>
           <p id="generation-status" class="note" role="status"></p>
           <progress id="generation-progress" aria-label="AI generation progress" max="100" hidden></progress>
         </div>
@@ -59,6 +62,11 @@
         <button id="done-lines" class="save">Done</button>
       </dialog>
     </section>
+    <section class="voice-section" aria-labelledby="voice-heading">
+      <div class="section-heading"><h2 id="voice-heading">Choose affirmation voice</h2><button id="sample-voice" class="preview"><i data-icon="play"></i>Preview voice</button></div>
+      <div id="voice-choices" role="radiogroup" aria-labelledby="voice-heading"></div>
+      <p id="voice-note" class="note" hidden>Your recording plays in your own voice. Choose a written source to use these voices.</p>
+    </section>
     <section id="mix-settings" aria-label="Affirmation mix settings"></section>
 
     <section class="group" aria-labelledby="background-heading">
@@ -72,10 +80,11 @@
         <div><form id="youtube-form" class="search-form"><label class="search-field"><i data-icon="search"></i><input id="youtube-query" aria-label="Search songs or videos on YouTube" placeholder="Search songs or videos…"></label><button>Search</button></form>
           <p class="note" id="youtube-status" role="status"></p><div id="youtube-results"></div>
           <form id="youtube-link-form" class="link-form"><label class="field-label" for="youtube-link">Or paste a YouTube link</label>
-            <div class="search-form"><input id="youtube-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button>Open link</button></div>
+            <div class="search-form"><input id="youtube-link" type="text" inputmode="url" placeholder="https://youtu.be/…" autocomplete="off"><button>Use video</button></div>
             <p class="note" id="youtube-link-status" role="status"></p></form>
-          <div id="youtube-player"></div></div>
-        <div><button id="music-upload" class="soft"><i data-icon="music"></i>Use audio file for mix</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Listen on YouTube. Choose a file you have permission to use for mix previews and downloads.</p><span id="music-name" class="file-name"></span></div>
+          </div>
+        <div><div id="selected-video" hidden><strong id="selected-title"></strong><span class="note" id="video-status" role="status"></span><div id="youtube-player"></div><a id="youtube-watch" target="_blank" rel="noopener">Watch on YouTube</a></div>
+          <button id="music-upload" class="soft"><i data-icon="music"></i>Attach soundtrack for export</button><input type="file" id="music" accept="audio/*" hidden><p class="note">Preview the selected video here. To include its music in a download, attach an audio file you have permission to use.</p><span id="music-name" class="file-name"></span></div>
       </div>
       <div class="group-actions" data-controls="background"></div>
     </section>

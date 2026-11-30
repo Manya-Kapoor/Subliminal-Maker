@@ -12,7 +12,7 @@ https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2/dist/ort-wasm-simd-
 The first file is served as ort-runtime.js, and the second as gzip-compressed
 ort-gzip.bin. See onnxruntime-LICENSE.txt and onnxruntime-ThirdPartyNotices.txt.
 
-The optional model download is HuggingFaceTB/SmolLM2-135M-Instruct, licensed
+The optional model download is HuggingFaceTB/SmolLM2-360M-Instruct, licensed
 under Apache-2.0. ONNX model and tokenizer files are loaded from
-https://huggingface.co/onnx-community/SmolLM2-135M-Instruct-ONNX/tree/b8a5c0f183b78c55955a5364f610c36668b5e681
-Model card: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+https://huggingface.co/onnx-community/SmolLM2-360M-Instruct-ONNX/tree/fe7c7db4c8921c9e3fa1c65cfd296fb3b1b1a8f9
+Model card: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct

@@ -49,11 +49,12 @@ test("music loops, custom video overrides duration and manual count", () => {
   assert.equal(header.getUint32(24,true),RATE); assert.equal(header.getUint32(40,true),a.length*2);
 });
 test("prompts carry their requested count and each writer offers relevant suggestions", () => {
-  assert.equal(requestedCount("Write five short affirmations about speaking confidently."),5);
-  assert.equal(requestedCount("Write 3 affirmations about running a marathon"),3);
+  assert.equal(requestedCount("Write five short affirmations about speaking confidently."),10);
+  assert.equal(requestedCount("Write 3 affirmations about running a marathon"),10);
+  assert.equal(requestedCount("Write twelve brief affirmations for my audition"),12);
   assert.match(suggestText("manual","I spe")[0],/^I speak/);
-  assert.match(suggestText("prompt","studying")[0],/studying/);
-  assert.match(suggestText("prompt","juggling")[0],/juggling/);
+  assert.deepEqual(suggestText("prompt","juggling"),[]);
+  assert.deepEqual(suggestText("prompt","pottery",["My pottery practice helps me slow down."]),["My pottery practice helps me slow down."]);
 });
 test("YouTube links open the intended video and preserve shared timestamps", () => {
   const id="dQw4w9WgXcQ";

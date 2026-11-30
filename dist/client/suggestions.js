@@ -5,7 +5,7 @@ let current;
 document.addEventListener("click",event => {
   if (current && !current.field.parentElement?.contains(event.target)) current.close();
 });
-export function attachSuggestions(field, mode) {
+export function attachSuggestions(field, mode, getIdeas = () => []) {
   const list = document.createElement("div");
   list.id = "suggestions-" + ++nextId; list.className = "suggest-list";
   list.setAttribute("role","listbox"); list.setAttribute("aria-label","Suggestions"); list.hidden = true;
@@ -27,7 +27,7 @@ export function attachSuggestions(field, mode) {
     if (current && current.field !== field) current.close();
     current = { field,close };
     active = -1; field.removeAttribute("aria-activedescendant"); list.replaceChildren();
-    const choices = suggestText(mode, field.value);
+    const choices = suggestText(mode, field.value, getIdeas());
     choices.forEach((value, i) => {
       const option = document.createElement("button"); option.type = "button"; option.tabIndex = -1;
       option.id = list.id + "-" + i; option.setAttribute("role","option"); option.setAttribute("aria-selected","false");

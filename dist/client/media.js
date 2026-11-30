@@ -19,7 +19,7 @@ async function decode(bytes) {
   return mono;
 }
 
-function speak(text) {
+function speak(text, voice) {
   if (!speechWorker) {
     speechWorker = new Worker("speech-worker.js");
     speechWorker.onmessage = ({ data }) => {
@@ -37,7 +37,7 @@ function speak(text) {
   return new Promise((resolve, reject) => {
     const id = ++speechId;
     requests.set(id, { resolve, reject });
-    speechWorker.postMessage({ id, text });
+    speechWorker.postMessage({ id, text, voice });
   }).then(decode);
 }
 
@@ -51,15 +51,16 @@ export function decodeFile(file) {
   return fileCache.get(file);
 }
 
-export async function prepareClips(entries) {
+export async function prepareClips(entries, voice = "james") {
   return Promise.all(entries.filter(entry => entry.file || entry.text?.trim()).map(entry => {
     if (entry.file) return decodeFile(entry.file);
     const text = entry.text.trim();
-    if (!textCache.has(text)) {
+    const key = JSON.stringify([voice,text]);
+    if (!textCache.has(key)) {
       if (textCache.size >= 64) textCache.delete(textCache.keys().next().value);
-      textCache.set(text, speak(text).catch(error => { textCache.delete(text); throw error; }));
+      textCache.set(key, speak(text,voice).catch(error => { textCache.delete(key); throw error; }));
     }
-    return textCache.get(text);
+    return textCache.get(key);
   }));
 }
 
@@ -117,7 +118,7 @@ export async function renderMedia(entries, settings, format, signal, progress) {
   if (video && visual.mode === "custom" && !visual.custom) throw new Error("Choose a custom video first.");
   if (video && visual.mode === "pictures" && !visual.pictures.length) throw new Error("Choose at least one picture first.");
   progress("Preparing voices…", 0);
-  const clips = await prepareClips(entries);
+  const clips = await prepareClips(entries, settings.voice);
   const videoDuration = video && visual.mode === "custom" ? visual.custom.duration : null;
   const options = { ...settings, visual: undefined, background: settings.background.mode, videoDuration };
   const duration = Math.min(videoDuration || options.duration || durationFor(clips, options), options.previewLimit || Infinity);

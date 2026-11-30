@@ -7,10 +7,12 @@ const ready = Promise.all(["speech-config.json", "english.json"].map(async name 
   speech.loadConfig(config);
   speech.loadVoice(voice);
 });
-self.onmessage = async ({ data: { id, text } }) => {
+const voices = import("./voices.js");
+self.onmessage = async ({ data: { id, text, voice } }) => {
   try {
     await ready;
-    const wav = speech.speak(text, { rawdata: true, speed: 155, pitch: 48, amplitude: 100, wordgap: 0 });
+    const { speed, pitch, variant } = (await voices).getVoice(voice);
+    const wav = speech.speak(text, { rawdata:true, speed, pitch, variant, amplitude:100, wordgap:0 });
     if (!(wav instanceof ArrayBuffer) || wav.byteLength < 45) throw new Error("Enter a phrase with spoken words.");
     self.postMessage({ id, wav }, [wav]);
   } catch (error) {

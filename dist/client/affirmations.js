@@ -6,7 +6,6 @@ import { decodeFile } from "./media.js";
 const $ = id => document.getElementById(id);
 const modes = ["manual","prompt","voice"];
 const entry = (source, text) => ({ id:crypto.randomUUID(), source, text });
-const initialModelNote = "AI runs on your device. The first generation downloads about 140 MB.";
 
 export function setupAffirmations(previous, { onChange, onSwitch, onListen, notify }) {
   // Earlier projects stored typed and generated text together. Keep those edited lines
@@ -18,7 +17,8 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
     entries.some(item => item.file) && !entries.some(item => item.text?.trim()) ? "voice" : "manual";
   if (!entries.some(item => item.source === "manual")) entries.push(entry("manual",""));
   let generatedFor = previous?.generatedFor || "";
-  let worker, job;
+  let worker, job, autoTimer, usedWriter = false;
+  let ideaHistory = previous?.ideaHistory || [];
   $("prompt").value = previous?.promptRequest || "";
   const activeEntries = () => entries.filter(item => item.source === mode && (item.file || item.text.trim()));
   const generated = () => entries.filter(item => item.source === "prompt");
@@ -32,7 +32,7 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
     const count = generated().length;
     $("preview-lines").disabled = !count;
     if (job) return;
-    $("generation-status").textContent = !count ? initialModelNote :
+    $("generation-status").textContent = !count ? "" :
       count + (count === 1 ? " line" : " lines") + " in your mix." + ($("prompt").value.trim() !== generatedFor ? " Generate again to use the edited prompt." : "");
   }
   function remove(id) {
@@ -75,7 +75,7 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
     countEntries(); listStatus();
   }
   function finishJob() {
-    job = null;
+    job = null; $("inspire").disabled = false;
     $("generate").disabled = false; $("cancel-generation").hidden = true; $("generation-progress").hidden = true;
   }
   function cancelJob() {
@@ -84,6 +84,7 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
   }
   function switchMode(next) {
     if (mode === next) return;
+    clearTimeout(autoTimer);
     cancelJob(); onSwitch(); mode = next;
     paintMode(); changed();
   }
@@ -91,19 +92,41 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
   $("add-entry").onclick = () => {
     const line = entry("manual",""); entries.push(line); paintEntries(line.id); changed();
   };
-  attachSuggestions($("prompt"),"prompt");
-  $("prompt").addEventListener("input",() => { cancelJob(); listStatus(); onChange(); });
+  attachSuggestions($("prompt"),"prompt",() => ideaHistory);
+  $("prompt").addEventListener("input",() => {
+    cancelJob(); clearTimeout(autoTimer); $("prompt-ideas").hidden = true; listStatus(); onChange();
+    if (usedWriter && $("prompt").value.trim().length >= 4) {
+      autoTimer = setTimeout(() => { if (document.activeElement === $("prompt") && mode === "prompt") start("ideas"); },1800);
+    }
+  });
+  function showIdeas(ideas) {
+    const box = $("prompt-ideas"); box.replaceChildren();
+    ideaHistory = [...new Set([...ideas,...ideaHistory])].slice(0,30);
+    for (const idea of ideas) {
+      const button = document.createElement("button"); button.type = "button"; button.textContent = idea;
+      button.onclick = () => {
+        clearTimeout(autoTimer); $("prompt").value = idea; box.hidden = true; listStatus(); onChange(); $("generate").focus();
+      };
+      box.append(button);
+    }
+    box.hidden = false; onChange();
+  }
   $("preview-lines").onclick = () => {
     if (generated().length) $("lines-dialog").showModal();
   };
   $("close-lines").onclick = $("done-lines").onclick = () => $("lines-dialog").close();
-  $("cancel-generation").onclick = cancelJob;
-  $("generate").onclick = () => {
+  $("cancel-generation").onclick = () => { clearTimeout(autoTimer); cancelJob(); };
+  $("inspire").onclick = () => start("ideas");
+  $("generate").onclick = () => start("affirmations");
+  function start(task) {
+    clearTimeout(autoTimer);
     const prompt = $("prompt").value.trim();
-    if (!prompt) { $("prompt").focus(); notify("Describe an intention first."); return; }
+    if (task === "affirmations" && !prompt) { $("prompt").focus(); notify("Describe an intention first."); return; }
+    if (job?.task === "ideas" && task === "affirmations") cancelJob();
     if (job) return;
-    const id = crypto.randomUUID(); job = { id, prompt };
-    $("generate").disabled = true; $("cancel-generation").hidden = false;
+    const id = crypto.randomUUID(), count = requestedCount(prompt); job = { id, task };
+    $("prompt-ideas").hidden = true;
+    $("generate").disabled = task !== "ideas"; $("inspire").disabled = true; $("cancel-generation").hidden = false;
     $("generation-progress").hidden = false; $("generation-progress").removeAttribute("value");
     $("generation-status").textContent = "Preparing the on-device AI…";
     function fail(message) {
@@ -121,16 +144,22 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
           else $("generation-progress").removeAttribute("value");
         } else if (data.status === "error") fail(data.message);
         else if (data.status === "done") {
-          const lines = (data.lines || []).filter(line => typeof line === "string" && line.trim());
-          if (!lines.length) return fail("The model returned an empty list. Try a more specific prompt.");
+          usedWriter = true;
+          if (task === "ideas") {
+            const ideas = (data.ideas || []).filter(idea => typeof idea === "string" && idea.trim());
+            if (!ideas.length) return fail("The AI could not write a prompt. Try another topic.");
+            finishJob(); showIdeas(ideas); $("generation-status").textContent = "Choose an idea to edit or generate its affirmations."; return;
+          }
+          const lines = [...new Set((data.lines || []).filter(line => typeof line === "string" && line.trim()))];
+          if (lines.length < count) return fail("The AI did not finish the requested list. Generate again to retry.");
           entries = entries.filter(item => item.source !== "prompt").concat(lines.map(line => entry("prompt",line)));
           generatedFor = prompt; finishJob(); paintEntries(); listStatus(); changed();
           if (mode === "prompt" && !$("lines-dialog").open) $("lines-dialog").showModal();
         }
       };
-      worker.postMessage({ id, prompt, count:requestedCount(prompt) });
+      worker.postMessage({ id, task, prompt, count });
     } catch { fail("This browser could not start the AI worker. Try a current browser."); }
-  };
+  }
 
   async function addRecordings(files) {
     for (const file of files) {
@@ -145,5 +174,5 @@ export function setupAffirmations(previous, { onChange, onSwitch, onListen, noti
   drop.ondragleave = () => drop.classList.remove("drag");
   drop.ondrop = event => { event.preventDefault(); drop.classList.remove("drag"); addRecordings([...event.dataTransfer.files]); };
   paintEntries(); paintMode();
-  return { activeEntries, snapshot:() => ({ entries, sourceMode:mode, promptRequest:$("prompt").value, generatedFor }) };
+  return { activeEntries, snapshot:() => ({ entries, sourceMode:mode, promptRequest:$("prompt").value, generatedFor, ideaHistory }) };
 }

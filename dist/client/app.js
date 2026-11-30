@@ -1,6 +1,7 @@
 import { icon, fillIcons } from "./icons.js";
 import { setupAffirmations } from "./affirmations.js";
-import { parseYouTubeLink, showYouTubePlayer } from "./youtube.js";
+import { parseYouTubeLink, createYouTubePlayer } from "./youtube.js";
+import { voices, getVoice } from "./voices.js";
 import { restore, persist } from "./storage.js";
 import { decodeFile, prepareClips, renderMedia } from "./media.js";
 import { durationFor } from "./mix.js";
@@ -15,6 +16,23 @@ const sliders = [
 const defaults = { speed:1.5, layers:12, volume:25, background:{mode:"silent",file:null}, visual:{mode:"gif",gif:scenes[0],pictures:[],custom:null} };
 const previous = await restore().catch(() => null);
 const saved = { ...defaults, ...previous?.settings };
+// Persist the small selection synchronously. A refresh can interrupt IndexedDB
+// while it is still committing the larger recordings and artwork.
+const backgroundKey = "subliminal-maker.background.v1";
+try {
+  const choice = JSON.parse(localStorage.getItem(backgroundKey));
+  if (choice && ["youtube","silent","same"].includes(choice.mode)) {
+    const old = saved.background;
+    const sameTrack = !old.video || old.video.id === choice.video?.id;
+    saved.background = {mode:choice.mode,video:choice.video,file:choice.attached && sameTrack ? old.file : null};
+  }
+} catch { /* IndexedDB still restores the project if local storage is disabled. */ }
+function rememberBackground() {
+  const {mode,video,file} = saved.background;
+  try { localStorage.setItem(backgroundKey,JSON.stringify({mode,video,attached:Boolean(file)})); }
+  catch { /* The ordinary project save still runs. */ }
+}
+saved.voice = getVoice(saved.voice).id;
 const draft = { ...saved };
 let duration = previous?.duration || null;
 let timer, durationTimer, durationRevision = 0;
@@ -40,7 +58,7 @@ function updateDuration() {
   $("duration").placeholder = "Auto";
   durationTimer = setTimeout(async () => {
     try {
-      const clips = await prepareClips(sources.activeEntries());
+      const clips = await prepareClips(sources.activeEntries(),saved.voice);
       if (revision !== durationRevision) return;
       const seconds = durationFor(clips, { speed:saved.speed, background:saved.background.mode });
       $("duration").placeholder = seconds ? String(Math.ceil(seconds * 10) / 10) : "Auto";
@@ -81,14 +99,16 @@ function paintControls() {
   $("music-name").textContent = draft.background.file?.name || "";
 }
 function validateSection(key) {
-  if (key === "background" && draft.background.mode === "youtube" && !draft.background.file) throw new Error("Choose a background audio file for your mix first.");
+  if (key === "background" && draft.background.mode === "youtube" && !draft.background.file && !draft.background.video) throw new Error("Choose a YouTube video or attach a soundtrack first.");
   if (key === "visual" && draft.visual.mode === "custom" && !draft.visual.custom) throw new Error("Upload a video first.");
   if (key === "visual" && draft.visual.mode === "pictures" && !draft.visual.pictures.length) throw new Error("Choose at least one picture first.");
 }
 document.querySelectorAll("[data-save]").forEach(button => button.onclick = async () => {
   const key = button.dataset.save;
   try {
-    validateSection(key); saved[key] = draft[key]; feedback.set(key,"Saved"); paintControls();
+    validateSection(key); saved[key] = draft[key];
+    if (key === "background") rememberBackground();
+    feedback.set(key,"Saved"); paintControls();
     updateDuration(); await storeProject();
     setTimeout(() => { feedback.delete(key); paintControls(); }, 2000);
   } catch (error) { notify(error.message); }
@@ -104,13 +124,23 @@ function stop() {
 }
 async function run(section, format, preview, selected = sources.activeEntries()) {
   stop();
-  // Unload the embedded player whenever another source begins playing.
-  if ($("youtube-player").firstChild) $("youtube-player").replaceChildren();
-  const request = new AbortController(); active = request;
   const settings = { ...saved, duration, previewLimit:preview ? 8 : null };
-  if (section === "solo") Object.assign(settings,{ speed:1,volume:100,layers:1,background:{mode:"silent"},duration:null });
+  if (section === "solo" || section === "sample") Object.assign(settings,{ speed:1,volume:100,layers:1,background:{mode:"silent"},duration:null });
   else if (section) settings[section] = draft[section];
-  $("dock-title").textContent = section === "solo" ? "Voice preview" : preview ? (format === "wav" ? "Mix preview" : "Video preview") : "Download " + format.toUpperCase();
+  const onlineOnly = settings.background.mode === "youtube" && !settings.background.file;
+  if (section === "background" && onlineOnly) {
+    if (draft.background.video) youtube.preview(); else notify("Choose a search result or paste a YouTube link first.");
+    return;
+  }
+  if (onlineOnly && !preview) {
+    $("dock-title").textContent = "Attach a soundtrack to export";
+    $("dock-content").textContent = "Your YouTube video is selected for listening. Attach an audio file for the download, or save Silent to export only affirmations.";
+    $("dock").hidden = false; return;
+  }
+  if (onlineOnly) settings.background = { mode:"silent" };
+  youtube.pause();
+  const request = new AbortController(); active = request;
+  $("dock-title").textContent = section === "solo" || section === "sample" ? "Voice preview" : preview ? (onlineOnly ? "Affirmations preview" : format === "wav" ? "Mix preview" : "Video preview") : "Download " + format.toUpperCase();
   $("dock").hidden = false;
   const label = document.createElement("p"), bar = document.createElement("progress"); bar.max = 1;
   $("dock-content").append(label,bar);
@@ -122,7 +152,7 @@ async function run(section, format, preview, selected = sources.activeEntries())
     const url = URL.createObjectURL(blob); playerURL = url;
     const player = document.createElement(["mp4","webm"].includes(format) ? "video" : "audio");
     player.src = url; player.controls = true; player.playsInline = true; player.preload = "metadata";
-    player.onplay = () => $("youtube-player").replaceChildren();
+    player.onplay = () => youtube.pause();
     $("dock-content").replaceChildren(player);
     if (preview) await player.play().catch(() => {});
     else {
@@ -136,11 +166,32 @@ async function run(section, format, preview, selected = sources.activeEntries())
 $("dock-close").onclick = stop;
 $("listen").onclick = () => run("solo","wav",true);
 const sources = setupAffirmations(previous, {
-  onChange:() => { updateDuration(); scheduleStore(); },
+  onChange:() => { paintVoice(); updateDuration(); scheduleStore(); },
   onSwitch:stop,
   onListen:item => run("solo","wav",true,[item]),
   notify
 });
+function paintVoice() {
+  const recorded = document.querySelector('input[name=source]:checked')?.value === "voice";
+  $("voice-note").hidden = !recorded;
+  $("sample-voice").disabled = recorded;
+  document.querySelectorAll('input[name=voice]').forEach(input => { input.disabled = recorded; input.checked = input.value === saved.voice; });
+}
+for (const gender of ["Female","Male"]) {
+  const group = document.createElement("div"); group.className = "voice-group";
+  const heading = document.createElement("h3"); heading.textContent = gender + " voices"; group.append(heading);
+  const options = document.createElement("div"); options.className = "voice-options"; group.append(options);
+  for (const voice of voices.filter(voice => voice.gender === gender)) {
+    const label = document.createElement("label"), radio = document.createElement("input");
+    radio.type = "radio"; radio.name = "voice"; radio.value = voice.id;
+    const name = document.createElement("strong"), tone = document.createElement("small");
+    name.textContent = voice.name; tone.textContent = voice.tone; label.append(radio,name,tone); options.append(label);
+    radio.onchange = () => { stop(); saved.voice = draft.voice = voice.id; updateDuration(); storeProject(); };
+  }
+  $("voice-choices").append(group);
+}
+paintVoice();
+$("sample-voice").onclick = () => run("sample","wav",true,[{text:sources.activeEntries()[0]?.text || "I give myself time to learn something new."}]);
 $("duration").value = duration || "";
 $("duration").oninput = () => {
   if ($("duration").value && (!$("duration").validity.valid || !Number.isFinite($("duration").valueAsNumber))) return;
@@ -152,6 +203,28 @@ $("duration").onchange = () => {
 $("reset-duration").onclick = () => { duration = null; $("duration").value = ""; updateDuration(); scheduleStore(); };
 
 let youtubeAvailable = false;
+const youtube = createYouTubePlayer($("youtube-player"),message => $("video-status").textContent = message,
+  (id,title) => {
+    if (draft.background.video?.id !== id) return;
+    draft.background = { ...draft.background, video:{...draft.background.video,title} };
+    $("selected-title").textContent = "Selected · " + title;
+    if (saved.background.mode === "youtube" && saved.background.video?.id === id) {
+      saved.background = { ...saved.background, video:{...saved.background.video,title} };
+      if (draft.background.file === saved.background.file && draft.background.mode === "youtube") draft.background = saved.background;
+      rememberBackground(); scheduleStore();
+    }
+  },() => $("dock-content").querySelectorAll("audio,video").forEach(media => media.pause()));
+function paintVideo() {
+  const video = draft.background.mode === "youtube" && draft.background.video;
+  $("selected-video").hidden = !video;
+  document.querySelectorAll("#youtube-results button").forEach(button => button.setAttribute("aria-pressed",String(button.dataset.video === video?.id)));
+  if (!video) { youtube.clear(); return; }
+  $("selected-title").textContent = "Selected · " + (video.title || "YouTube video " + video.id);
+  const watch = new URL("https://www.youtube.com/watch"); watch.searchParams.set("v",video.id);
+  if (video.start) watch.searchParams.set("t",video.start + "s");
+  $("youtube-watch").href = watch.href;
+  youtube.show(video);
+}
 const localSetup = ["localhost","127.0.0.1"].includes(location.hostname);
 function showUnavailable() {
   $("youtube-status").textContent = unavailable;
@@ -166,9 +239,7 @@ fetch("api/config").then(response => response.json()).then(value => {
 }).catch(showUnavailable);
 document.querySelectorAll("input[name=background]").forEach(input => input.onchange = () => {
   draft.background = { ...draft.background,mode:input.value }; feedback.delete("background");
-  if (input.value !== "youtube") $("youtube-player").replaceChildren();
-  else showYouTubePlayer($("youtube-player"),draft.background.video);
-  paintControls();
+  paintVideo(); paintControls();
 });
 $("music-upload").onclick = () => $("music").click();
 $("music").onchange = async event => {
@@ -178,9 +249,10 @@ $("music").onchange = async event => {
 };
 function chooseYouTubeVideo(video) {
   stop();
-  draft.background = { ...draft.background, mode:"youtube", video };
-  feedback.delete("background"); paintControls();
-  showYouTubePlayer($("youtube-player"),video);
+  const differentVideo = draft.background.video && draft.background.video.id !== video.id;
+  saved.background = draft.background = {mode:"youtube",video,file:differentVideo ? null : draft.background.file};
+  rememberBackground(); feedback.set("background","Saved"); paintControls(); paintVideo(); updateDuration(); storeProject();
+  $("selected-title").scrollIntoView({block:"nearest"});
 }
 $("youtube-link-form").onsubmit = event => {
   event.preventDefault();
@@ -201,10 +273,12 @@ $("youtube-form").onsubmit = async event => {
   try {
     const response = await fetch("api/youtube?q=" + encodeURIComponent(query), {signal:searchRequest.signal});
     const result = await response.json(); if (!response.ok) throw new Error(result.error);
-    $("youtube-status").textContent = result.items.length ? "Choose a result to listen." : "No matching videos.";
+    $("youtube-status").textContent = result.items.length ? "Choose a video to save and listen." : "No matching videos.";
     result.items.forEach(item => {
       if (!/^[A-Za-z0-9_-]{11}$/.test(item.id)) return;
       const button = document.createElement("button");
+      button.type = "button"; button.dataset.video = item.id;
+      button.setAttribute("aria-pressed",String(draft.background.video?.id === item.id));
       const title = new DOMParser().parseFromString(item.title,"text/html").documentElement.textContent;
       const thumbnail = new Image(); thumbnail.alt = ""; thumbnail.loading = "lazy";
       thumbnail.src = item.thumbnail || "https://i.ytimg.com/vi/" + item.id + "/default.jpg";
@@ -225,5 +299,5 @@ for (let i = 0; i < 83; i++) {
   bar.style.opacity = String(.4 + .55 * Math.sin(Math.PI * x)); $("waveform").append(bar);
 }
 fillIcons(); paintControls(); updateDuration();
-if (draft.background.mode === "youtube") showYouTubePlayer($("youtube-player"),draft.background.video);
+paintVideo();
 window.addEventListener("pagehide", () => { if (timer) storeProject(); });

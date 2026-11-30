@@ -97,16 +97,28 @@ try {
   await page.locator("#entries .remove").last().focus(); await page.locator("#entries .remove").last().click();
   await page.locator('input[name=source][value=prompt]').check();
   await page.locator("#prompt").fill("speaking");
-  await page.locator("#prompt-pane [role=option]").first().click();
-  assert.match(await page.locator("#prompt").inputValue(),/speaking/);
+  assert.ok(await page.locator("#inspire").isEnabled());
   assert.equal(await page.locator("#entry-count").textContent(),"0 entries");
   await page.locator('input[name=source][value=manual]').check();
   assert.equal(await input.inputValue(),"I speak with clarity and confidence.");
+  const samples = new Set();
+  for (const radio of await page.locator('input[name=voice]').all()) {
+    await radio.check(); await page.locator("#sample-voice").click(); await mediaReady("#dock audio");
+    samples.add(await page.locator("#dock audio").evaluate(async el => {
+      const bytes = await (await fetch(el.src)).arrayBuffer();
+      return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))).join(".");
+    }));
+    await page.locator("#dock-close").click();
+  }
+  assert.equal(samples.size,6); await page.reload();
+  assert.ok(await page.locator('input[name=voice][value=theo]').isChecked());
+  console.log("Six voice selections produced six distinct WAV samples and the last choice survived reload.");
   await page.locator("#listen").click();await mediaReady("#dock audio");await page.locator("#dock-close").click();
   await setRange("speed",1);await setRange("layers",1);await setRange("volume",100);
   const voice=await download("wav","typed-voice"), decoded=await inspect(voice,"audio/wav");
   assert.ok(decoded.advanced && decoded.rms>.005 && decoded.duration>1); console.log("Typed speech WAV plays",decoded.duration,decoded.rms);
   await page.locator('input[name=source][value=voice]').check();
+  assert.ok(await page.locator("#sample-voice").isDisabled());
   await page.locator("#voices").setInputFiles(voice);await page.locator(".recording").waitFor();
   assert.equal(await page.locator("#entry-count").textContent(),"1 entry");
   await page.locator(".recording button").first().click();await mediaReady("#dock audio");await page.locator("#dock-close").click();
